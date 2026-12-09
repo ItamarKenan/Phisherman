@@ -1,0 +1,10 @@
+#!/bin/sh
+# Blocks a commit that contains a secret (for example the Gemini API key).
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks git --pre-commit --staged --redact --no-banner --config .gitleaks.toml || {
+    echo "gitleaks found a possible secret in the staged changes. Commit aborted." >&2
+    exit 1
+  }
+else
+  echo "warning: gitleaks is not installed; staged changes were not scanned for secrets." >&2
+fi

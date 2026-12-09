@@ -1,0 +1,6 @@
+dist
+node_modules
+coverage
+package-lock.json
+Phisherman-*.md
+build-work-plan.js

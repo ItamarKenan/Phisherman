@@ -1,0 +1,6 @@
+{
+  "extName": { "message": "Phisherman" },
+  "extDescription": {
+    "message": "Warns about phishing and impersonation emails in Gmail and Outlook, before and after you open them."
+  }
+}

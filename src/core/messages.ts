@@ -1,0 +1,69 @@
+/**
+ * Messages exchanged between a mail tab's content script and the service worker.
+ * Every message is validated on receipt, in both directions.
+ */
+
+import { z } from 'zod';
+
+// Extension pages and content scripts forbid `eval`. This stops zod from probing for it.
+z.config({ jitless: true });
+
+/** Name of the long-lived port a mail tab opens to the service worker. */
+export const MAIL_PORT = 'pm-mail';
+
+/** Bumped whenever a message shape changes incompatibly. */
+export const PROTOCOL_VERSION = 1;
+
+const providerSchema = z.enum(['gmail', 'outlook']);
+
+export const helloSchema = z.object({
+  type: z.literal('HELLO'),
+  protocol: z.number().int().positive(),
+  provider: providerSchema,
+  pageLang: z.string().max(35),
+});
+
+export const inboxRowSchema = z.object({
+  threadId: z.string().min(1).max(100),
+  lastMessageId: z.string().max(100),
+  senderName: z.string().max(300),
+  senderEmail: z.string().max(320),
+  subject: z.string().max(1000),
+  snippet: z.string().max(500),
+  attachments: z.array(z.string().max(300)).max(20),
+  unread: z.boolean(),
+});
+
+export const rowsSchema = z.object({
+  type: z.literal('ROWS'),
+  rows: z.array(inboxRowSchema).max(100),
+});
+
+export const helloAckSchema = z.object({
+  type: z.literal('HELLO_ACK'),
+  protocol: z.number().int().positive(),
+});
+
+/** Messages a mail tab may send. */
+export const mailTabMessageSchema = z.discriminatedUnion('type', [helloSchema, rowsSchema]);
+
+/** Messages the service worker may send to a mail tab. */
+export const workerMessageSchema = z.discriminatedUnion('type', [helloAckSchema]);
+
+export type Hello = z.infer<typeof helloSchema>;
+export type Rows = z.infer<typeof rowsSchema>;
+export type HelloAck = z.infer<typeof helloAckSchema>;
+export type MailTabMessage = z.infer<typeof mailTabMessageSchema>;
+export type WorkerMessage = z.infer<typeof workerMessageSchema>;
+
+/** Returns the parsed message, or null when the input is not a valid mail-tab message. */
+export function parseMailTabMessage(raw: unknown): MailTabMessage | null {
+  const result = mailTabMessageSchema.safeParse(raw);
+  return result.success ? result.data : null;
+}
+
+/** Returns the parsed message, or null when the input is not a valid service-worker message. */
+export function parseWorkerMessage(raw: unknown): WorkerMessage | null {
+  const result = workerMessageSchema.safeParse(raw);
+  return result.success ? result.data : null;
+}

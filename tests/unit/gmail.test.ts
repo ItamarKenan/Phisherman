@@ -1,0 +1,65 @@
+// @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { readRow, readRows } from '../../src/content/gmail.ts';
+import { parseMailTabMessage } from '../../src/core/messages.ts';
+
+const fixture = readFileSync(resolve(import.meta.dirname, '../fixtures/gmail-inbox.html'), 'utf8');
+
+beforeEach(() => {
+  document.body.innerHTML = fixture;
+});
+
+describe('readRows', () => {
+  it('reads every row that has a thread id', () => {
+    const rows = readRows(document);
+    expect(rows.map((row) => row.threadId)).toEqual(['18a0000000000001', '18a0000000000002']);
+  });
+
+  it('reads an unread row with an attachment', () => {
+    const [row] = readRows(document);
+    expect(row).toEqual({
+      threadId: '18a0000000000001',
+      lastMessageId: '18a0000000000001',
+      senderName: 'PayPal Security',
+      senderEmail: 'security@paypa1-support.com',
+      subject: 'Your account has been limited',
+      snippet: 'Please verify your details within 24 hours to avoid suspension',
+      attachments: ['Invoice_2026.pdf.exe'],
+      unread: true,
+    });
+  });
+
+  it('takes the visible sender, not the hidden copy', () => {
+    const [row] = readRows(document);
+    expect(row?.senderName).not.toBe('Hidden copy');
+    expect(row?.senderEmail).not.toBe('hidden@example.com');
+  });
+
+  it('takes the first person in a conversation and strips the snippet dash', () => {
+    const row = readRows(document)[1];
+    expect(row?.senderEmail).toBe('dana@example.org');
+    expect(row?.snippet).toBe('Sounds good, see you then');
+    expect(row?.attachments).toEqual([]);
+    expect(row?.unread).toBe(false);
+  });
+
+  it('builds a ROWS message that passes validation', () => {
+    const message = { type: 'ROWS', rows: readRows(document) };
+    expect(parseMailTabMessage(message)).toEqual(message);
+  });
+});
+
+describe('readRow', () => {
+  it('returns null for a row without a thread id', () => {
+    const rows = document.querySelectorAll('tr.zA');
+    expect(readRow(rows[2]!)).toBeNull();
+  });
+
+  it('cuts very long text', () => {
+    const subject = document.querySelector('span.bog')!;
+    subject.textContent = 'x'.repeat(5000);
+    expect(readRows(document)[0]?.subject).toHaveLength(1000);
+  });
+});

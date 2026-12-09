@@ -1,0 +1,10 @@
+title = "Phisherman secret scanning"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "google-api-key"
+description = "Google API key (Gemini / AI Studio)"
+regex = '''AIza[0-9A-Za-z_\-]{35}'''
+keywords = ["AIza"]

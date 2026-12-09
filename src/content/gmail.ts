@@ -1,0 +1,83 @@
+import type { InboxRow } from '../core/types.ts';
+
+// Gmail class names, checked against the live inbox on 2026-12-20.
+// Gmail changes these from time to time, so they are all kept here in one place.
+const ROW = 'tr.zA';
+const UNREAD_ROW = 'zE';
+const SENDER = '.yW span[email]'; // a second, hidden copy sits under .afn
+const SUBJECT = 'span.bog';
+const SNIPPET = 'span.y2';
+const ATTACHMENT = '.brd .brc[title]';
+const THREAD = '[data-legacy-thread-id]';
+
+const MAX_SUBJECT = 1000;
+const MAX_SNIPPET = 500;
+const MAX_ATTACHMENTS = 20;
+
+function clean(text: string | null | undefined, max: number): string {
+  return (text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
+export function readRow(row: Element): InboxRow | null {
+  const thread = row.querySelector(THREAD);
+  const threadId = thread?.getAttribute('data-legacy-thread-id');
+  if (!thread || !threadId) return null;
+
+  // A conversation can list several people here. We take the first one.
+  const sender = row.querySelector(SENDER);
+
+  // Gmail puts " - " in front of the snippet.
+  const snippet = clean(row.querySelector(SNIPPET)?.textContent, MAX_SNIPPET).replace(
+    /^[-–]\s*/,
+    '',
+  );
+
+  const attachments = [...row.querySelectorAll(ATTACHMENT)]
+    .map((chip) => clean(chip.getAttribute('title'), 300))
+    .filter((name) => name !== '')
+    .slice(0, MAX_ATTACHMENTS);
+
+  return {
+    threadId,
+    lastMessageId: thread.getAttribute('data-legacy-last-message-id') ?? '',
+    senderName: clean(sender?.getAttribute('name'), 300),
+    senderEmail: clean(sender?.getAttribute('email'), 320).toLowerCase(),
+    subject: clean(row.querySelector(SUBJECT)?.textContent, MAX_SUBJECT),
+    snippet,
+    attachments,
+    unread: row.classList.contains(UNREAD_ROW),
+  };
+}
+
+export function readRows(root: ParentNode): InboxRow[] {
+  const rows: InboxRow[] = [];
+  for (const element of root.querySelectorAll(ROW)) {
+    const row = readRow(element);
+    if (row) rows.push(row);
+  }
+  return rows;
+}
+
+// Calls onNewRows with rows that were not reported before. Gmail builds the list after the page
+// loads and rebuilds it on every folder change, so the whole page is watched.
+export function watchInbox(onNewRows: (rows: InboxRow[]) => void): void {
+  const seen = new Set<string>();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const check = () => {
+    const fresh = readRows(document).filter((row) => {
+      const key = `${row.threadId}:${row.lastMessageId}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    if (fresh.length > 0) onNewRows(fresh);
+  };
+
+  new MutationObserver(() => {
+    clearTimeout(timer);
+    timer = setTimeout(check, 300);
+  }).observe(document.body, { childList: true, subtree: true });
+
+  check();
+}

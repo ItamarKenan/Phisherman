@@ -1,0 +1,28 @@
+# dependencies and build output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# secrets: the API key lives only in .env.local
+.env
+.env.*
+!.env.example
+
+# editor and OS files
+.DS_Store
+.vscode/
+.idea/
+
+# local working documents, kept out of the repository
+/Phisherman-Readiness.md
+/Phisherman-Specification.md
+/build-work-plan.js
+/*.docx
+/*.pdf
+
+# evaluation data and test output
+eval/data/*
+!eval/data/README.md
+test-results/
+playwright-report/
