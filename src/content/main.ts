@@ -1,5 +1,5 @@
-// Runs inside the mail tab. It only reads the page and talks to the service worker:
-// no detection logic, no storage, no network calls and no access to the API key.
+// Runs inside the mail tab. It only reads the page, shows badges and talks to the service
+// worker: no detection logic, no storage, no network calls and no access to the API key.
 
 import { providerForHost, type Provider } from '../core/config/hosts.ts';
 import {
@@ -8,11 +8,25 @@ import {
   parseWorkerMessage,
   type MailTabMessage,
 } from '../core/messages.ts';
-import { watchInbox } from './gmail.ts';
+import type { ScanResult } from '../core/types.ts';
+import { markRow, pageLang } from './badge.ts';
+import { findRows, subjectCell, watchInbox } from './gmail.ts';
 
 const BATCH_SIZE = 100;
 
 let port: chrome.runtime.Port | null = null;
+const results = new Map<string, ScanResult>();
+
+// Gmail redraws rows often, so badges are put back after every change.
+function showBadges(): void {
+  const lang = pageLang();
+  for (const result of results.values()) {
+    for (const row of findRows(result.threadId)) {
+      const cell = subjectCell(row);
+      if (cell) markRow(cell, result, lang);
+    }
+  }
+}
 
 function connect(provider: Provider): chrome.runtime.Port {
   const newPort = chrome.runtime.connect({ name: MAIL_PORT });
@@ -21,6 +35,9 @@ function connect(provider: Provider): chrome.runtime.Port {
     const message = parseWorkerMessage(raw);
     if (message?.type === 'HELLO_ACK') {
       document.documentElement.dataset.phisherman = 'ready';
+    } else if (message?.type === 'RESULTS') {
+      for (const result of message.results) results.set(result.threadId, result);
+      showBadges();
     }
   });
 
@@ -65,7 +82,7 @@ function start(): void {
       for (let i = 0; i < rows.length; i += BATCH_SIZE) {
         send(provider, { type: 'ROWS', rows: rows.slice(i, i + BATCH_SIZE) });
       }
-    });
+    }, showBadges);
   }
 }
 

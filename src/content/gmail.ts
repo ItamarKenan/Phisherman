@@ -9,6 +9,9 @@ const SUBJECT = 'span.bog';
 const SNIPPET = 'span.y2';
 const ATTACHMENT = '.brd .brc[title]';
 const THREAD = '[data-legacy-thread-id]';
+const SUBJECT_CELL = '.y6';
+// Gmail keeps lists you left in the page and hides them with an inline style.
+const HIDDEN = '[style*="display: none"]';
 
 const MAX_SUBJECT = 1000;
 const MAX_SNIPPET = 500;
@@ -52,19 +55,39 @@ export function readRow(row: Element): InboxRow | null {
 export function readRows(root: ParentNode): InboxRow[] {
   const rows: InboxRow[] = [];
   for (const element of root.querySelectorAll(ROW)) {
+    if (element.closest(HIDDEN)) continue;
     const row = readRow(element);
     if (row) rows.push(row);
   }
   return rows;
 }
 
-// Calls onNewRows with rows that were not reported before. Gmail builds the list after the page
-// loads and rebuilds it on every folder change, so the whole page is watched.
-export function watchInbox(onNewRows: (rows: InboxRow[]) => void): void {
+export function findRows(threadId: string): Element[] {
+  return [...document.querySelectorAll(ROW)].filter(
+    (row) => row.querySelector(THREAD)?.getAttribute('data-legacy-thread-id') === threadId,
+  );
+}
+
+export function subjectCell(row: Element): Element | null {
+  return row.querySelector(SUBJECT_CELL);
+}
+
+// In these folders the name in the list is the recipient, not the sender.
+function isOwnMailView(): boolean {
+  return /^#(sent|drafts|scheduled|outbox)\b/.test(location.hash);
+}
+
+// Calls onNewRows with rows that were not reported before, and onChange after every change in
+// the page. Gmail builds the list after the page loads and rebuilds it on every folder change,
+// so the whole page is watched.
+export function watchInbox(onNewRows: (rows: InboxRow[]) => void, onChange: () => void): void {
   const seen = new Set<string>();
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const check = () => {
+    onChange();
+    if (isOwnMailView()) return;
+
     const fresh = readRows(document).filter((row) => {
       const key = `${row.threadId}:${row.lastMessageId}`;
       if (seen.has(key)) return false;

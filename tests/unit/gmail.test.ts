@@ -51,6 +51,13 @@ describe('readRows', () => {
   });
 });
 
+describe('hidden lists', () => {
+  it('skips rows of a list Gmail has hidden', () => {
+    document.querySelector('table')!.parentElement!.setAttribute('style', 'display: none;');
+    expect(readRows(document)).toEqual([]);
+  });
+});
+
 describe('readRow', () => {
   it('returns null for a row without a thread id', () => {
     const rows = document.querySelectorAll('tr.zA');

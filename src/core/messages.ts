@@ -4,6 +4,7 @@
  */
 
 import { z } from 'zod';
+import { REASON_IDS } from './types.ts';
 
 // Extension pages and content scripts forbid `eval`. This stops zod from probing for it.
 z.config({ jitless: true });
@@ -39,6 +40,22 @@ export const rowsSchema = z.object({
   rows: z.array(inboxRowSchema).max(100),
 });
 
+export const resultsSchema = z.object({
+  type: z.literal('RESULTS'),
+  results: z
+    .array(
+      z.object({
+        threadId: z.string().min(1).max(100),
+        score: z.number().int().min(0).max(100),
+        level: z.enum(['none', 'suspicious', 'danger']),
+        reasons: z
+          .array(z.object({ id: z.enum(REASON_IDS), detail: z.string().max(300).optional() }))
+          .max(20),
+      }),
+    )
+    .max(100),
+});
+
 export const helloAckSchema = z.object({
   type: z.literal('HELLO_ACK'),
   protocol: z.number().int().positive(),
@@ -48,10 +65,11 @@ export const helloAckSchema = z.object({
 export const mailTabMessageSchema = z.discriminatedUnion('type', [helloSchema, rowsSchema]);
 
 /** Messages the service worker may send to a mail tab. */
-export const workerMessageSchema = z.discriminatedUnion('type', [helloAckSchema]);
+export const workerMessageSchema = z.discriminatedUnion('type', [helloAckSchema, resultsSchema]);
 
 export type Hello = z.infer<typeof helloSchema>;
 export type Rows = z.infer<typeof rowsSchema>;
+export type Results = z.infer<typeof resultsSchema>;
 export type HelloAck = z.infer<typeof helloAckSchema>;
 export type MailTabMessage = z.infer<typeof mailTabMessageSchema>;
 export type WorkerMessage = z.infer<typeof workerMessageSchema>;
