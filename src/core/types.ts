@@ -10,6 +10,26 @@ export interface InboxRow {
   unread: boolean;
 }
 
+export interface Link {
+  text: string;
+  href: string;
+}
+
+// The message the user has open, as read from the page.
+export interface OpenMessage {
+  threadId: string;
+  messageId: string;
+  senderName: string;
+  senderEmail: string;
+  subject: string;
+  body: string; // the text the reader can see
+  hiddenText: string; // text in the message that is not shown on screen
+  links: Link[];
+  attachments: string[];
+  headerText: string; // the sender line as Gmail shows it, for example "... via mailer.com"
+  notice: string; // a warning Gmail shows above the message, if any
+}
+
 export const REASON_IDS = [
   'brand-name',
   'org-free-mail',

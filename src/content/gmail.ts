@@ -11,13 +11,13 @@ const ATTACHMENT = '.brd .brc[title]';
 const THREAD = '[data-legacy-thread-id]';
 const SUBJECT_CELL = '.y6';
 // Gmail keeps lists you left in the page and hides them with an inline style.
-const HIDDEN = '[style*="display: none"]';
+export const HIDDEN = '[style*="display: none"]';
 
 const MAX_SUBJECT = 1000;
 const MAX_SNIPPET = 500;
 const MAX_ATTACHMENTS = 20;
 
-function clean(text: string | null | undefined, max: number): string {
+export function clean(text: string | null | undefined, max: number): string {
   return (text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 }
 
@@ -73,14 +73,14 @@ export function subjectCell(row: Element): Element | null {
 }
 
 // In these folders the name in the list is the recipient, not the sender.
-function isOwnMailView(): boolean {
+export function isOwnMailView(): boolean {
   return /^#(sent|drafts|scheduled|outbox)\b/.test(location.hash);
 }
 
 // Calls onNewRows with rows that were not reported before, and onChange after every change in
 // the page. Gmail builds the list after the page loads and rebuilds it on every folder change,
 // so the whole page is watched.
-export function watchInbox(onNewRows: (rows: InboxRow[]) => void, onChange: () => void): void {
+export function watchGmail(onNewRows: (rows: InboxRow[]) => void, onChange: () => void): void {
   const seen = new Set<string>();
   let timer: ReturnType<typeof setTimeout> | undefined;
 

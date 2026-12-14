@@ -40,6 +40,25 @@ export const rowsSchema = z.object({
   rows: z.array(inboxRowSchema).max(100),
 });
 
+export const openMessageSchema = z.object({
+  threadId: z.string().min(1).max(100),
+  messageId: z.string().min(1).max(100),
+  senderName: z.string().max(300),
+  senderEmail: z.string().max(320),
+  subject: z.string().max(1000),
+  body: z.string().max(20000),
+  hiddenText: z.string().max(2000),
+  links: z.array(z.object({ text: z.string().max(500), href: z.string().max(2000) })).max(200),
+  attachments: z.array(z.string().max(300)).max(20),
+  headerText: z.string().max(500),
+  notice: z.string().max(500),
+});
+
+export const messageSchema = z.object({
+  type: z.literal('MESSAGE'),
+  message: openMessageSchema,
+});
+
 export const resultsSchema = z.object({
   type: z.literal('RESULTS'),
   results: z
@@ -62,7 +81,11 @@ export const helloAckSchema = z.object({
 });
 
 /** Messages a mail tab may send. */
-export const mailTabMessageSchema = z.discriminatedUnion('type', [helloSchema, rowsSchema]);
+export const mailTabMessageSchema = z.discriminatedUnion('type', [
+  helloSchema,
+  rowsSchema,
+  messageSchema,
+]);
 
 /** Messages the service worker may send to a mail tab. */
 export const workerMessageSchema = z.discriminatedUnion('type', [helloAckSchema, resultsSchema]);

@@ -40,7 +40,11 @@ export const BRANDS: Brand[] = [
   { name: 'Max', aliases: ['לאומי קארד'], strictAliases: ['max', 'מקס'], domains: ['max.co.il'] },
   { name: 'Bit', aliases: [], strictAliases: ['bit', 'ביט'], domains: ['bitpay.co.il'] },
   { name: 'PayBox', aliases: ['פייבוקס', 'paybox'], domains: ['payboxapp.com'] },
-  { name: 'Israel Post', aliases: ['דואר ישראל', 'israel post'], domains: ['israelpost.co.il'] },
+  {
+    name: 'Israel Post',
+    aliases: ['דואר ישראל', 'israel post'],
+    domains: ['israelpost.co.il', 'postil.co.il', 'postil.com'],
+  },
   {
     name: 'National Insurance',
     aliases: ['ביטוח לאומי', 'המוסד לביטוח לאומי', 'bituach leumi'],

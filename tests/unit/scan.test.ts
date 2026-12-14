@@ -55,6 +55,10 @@ describe('scanRow', () => {
     expect(ids(row({ senderName: 'Google', senderEmail: 'no-reply@accounts.google.com' }))).toEqual(
       [],
     );
+    // Israel Post sends from postil.co.il, which is registered to Israel Postal Company Ltd.
+    expect(ids(row({ senderName: 'Israel Post', senderEmail: 'noreply@postil.co.il' }))).toEqual(
+      [],
+    );
   });
 
   it('matches short brand names only when they are the whole name', () => {

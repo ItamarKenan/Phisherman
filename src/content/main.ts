@@ -10,7 +10,8 @@ import {
 } from '../core/messages.ts';
 import type { ScanResult } from '../core/types.ts';
 import { markRow, pageLang } from './badge.ts';
-import { findRows, subjectCell, watchInbox } from './gmail.ts';
+import { findRows, subjectCell, watchGmail } from './gmail.ts';
+import { openMessageId, readOpenMessage } from './gmailMessage.ts';
 
 const BATCH_SIZE = 100;
 
@@ -26,6 +27,18 @@ function showBadges(): void {
       if (cell) markRow(cell, result, lang);
     }
   }
+}
+
+let lastMessageId = '';
+
+function checkOpenMessage(provider: Provider): void {
+  const id = openMessageId();
+  if (!id || id === lastMessageId) return;
+
+  const message = readOpenMessage();
+  if (!message) return;
+  lastMessageId = id;
+  send(provider, { type: 'MESSAGE', message });
 }
 
 function connect(provider: Provider): chrome.runtime.Port {
@@ -78,11 +91,17 @@ function start(): void {
   }
 
   if (provider === 'gmail') {
-    watchInbox((rows) => {
-      for (let i = 0; i < rows.length; i += BATCH_SIZE) {
-        send(provider, { type: 'ROWS', rows: rows.slice(i, i + BATCH_SIZE) });
-      }
-    }, showBadges);
+    watchGmail(
+      (rows) => {
+        for (let i = 0; i < rows.length; i += BATCH_SIZE) {
+          send(provider, { type: 'ROWS', rows: rows.slice(i, i + BATCH_SIZE) });
+        }
+      },
+      () => {
+        showBadges();
+        checkOpenMessage(provider);
+      },
+    );
   }
 }
 
