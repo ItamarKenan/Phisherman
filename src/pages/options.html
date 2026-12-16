@@ -1,0 +1,47 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Phisherman</title>
+    <link rel="stylesheet" href="./pages.css" />
+  </head>
+  <body>
+    <main>
+      <h1 data-text="title"></h1>
+
+      <section>
+        <h2 data-text="protection"></h2>
+        <label><input type="checkbox" id="enabled" /> <span data-text="enabled"></span></label>
+        <label><input type="checkbox" id="gmail" /> <span data-text="gmail"></span></label>
+        <label><input type="checkbox" id="outlook" /> <span data-text="outlook"></span></label>
+      </section>
+
+      <section>
+        <h2 data-text="wording"></h2>
+        <p id="status"></p>
+        <button id="withdraw" data-text="withdraw" hidden></button>
+        <p><a href="./welcome.html" data-text="readConsent"></a></p>
+      </section>
+
+      <section>
+        <h2 data-text="sensitivity"></h2>
+        <label
+          ><input type="radio" name="sensitivity" value="balanced" />
+          <span data-text="balanced"></span
+        ></label>
+        <label
+          ><input type="radio" name="sensitivity" value="strict" /> <span data-text="strict"></span
+        ></label>
+      </section>
+
+      <section>
+        <h2 data-text="data"></h2>
+        <button id="delete" data-text="deleteData"></button>
+        <span id="deleted" class="note" data-text="deleted" hidden></span>
+      </section>
+
+      <p class="note"><span data-text="version"></span> <span id="version"></span></p>
+    </main>
+    <script type="module" src="./options.ts"></script>
+  </body>
+</html>

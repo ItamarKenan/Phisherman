@@ -1,0 +1,32 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Phisherman</title>
+    <link rel="stylesheet" href="./pages.css" />
+  </head>
+  <body>
+    <main>
+      <h1 data-text="title"></h1>
+      <p data-text="intro"></p>
+
+      <section id="consent">
+        <p><strong data-text="consentTitle"></strong></p>
+        <p data-text="consentClean"></p>
+        <p><strong data-text="sentTitle"></strong> <span data-text="sentBody"></span></p>
+        <p><strong data-text="notSentTitle"></strong> <span data-text="notSentBody"></span></p>
+        <p><strong data-text="knowTitle"></strong> <span data-text="knowBody"></span></p>
+        <p data-text="localOnly"></p>
+        <button id="gemini" class="main" data-text="useGemini"></button>
+        <button id="local" data-text="useLocal"></button>
+      </section>
+
+      <section id="done" hidden>
+        <p data-text="done"></p>
+        <a href="https://mail.google.com/" data-text="openGmail"></a> ·
+        <a href="https://outlook.live.com/mail/" data-text="openOutlook"></a>
+      </section>
+    </main>
+    <script type="module" src="./welcome.ts"></script>
+  </body>
+</html>

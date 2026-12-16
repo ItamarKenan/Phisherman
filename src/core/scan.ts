@@ -21,14 +21,15 @@ import {
   RISKY_TLDS,
   type Brand,
 } from './lists.ts';
+import type { Sensitivity } from './settings.ts';
 import type { InboxRow, Level, Reason, ReasonId, ScanResult } from './types.ts';
 
 // Addresses we saw in earlier rows. Names are stored already normalised.
 export interface History {
-  senders: Record<string, { name: string; firstSeen: number }>;
+  senders: Record<string, { name: string; firstSeen: number; firstThread?: string }>;
 }
 
-const POINTS: Record<ReasonId, number> = {
+const POINTS: Partial<Record<ReasonId, number>> = {
   'brand-name': 45,
   'org-free-mail': 20,
   lookalike: 50,
@@ -63,7 +64,7 @@ function words(text: string): string {
   );
 }
 
-function hasWords(text: string, phrase: string): boolean {
+export function hasWords(text: string, phrase: string): boolean {
   return words(text).includes(words(phrase));
 }
 
@@ -98,7 +99,7 @@ export function looksRandom(text: string): boolean {
   return digits / s.length >= 0.3 && switches >= 3;
 }
 
-function pressureWords(text: string): string[] {
+export function pressureWords(text: string): string[] {
   const lower = text.toLowerCase();
   const found: string[] = [];
   for (const list of Object.values(PRESSURE_WORDS)) {
@@ -133,7 +134,9 @@ export function scanRow(row: InboxRow, history: History): ScanResult {
   const email = row.senderEmail;
   const host = domainOf(email);
   const localPart = email.split('@')[0] ?? '';
-  const known = email in history.senders;
+  // A sender counts as known once we saw them in another conversation.
+  const record = history.senders[email];
+  const known = record !== undefined && record.firstThread !== row.threadId;
   const learning = Object.keys(history.senders).length < LEARNING_SENDERS;
   const freeMail = FREE_MAIL.some((domain) => isUnder(host, domain));
   const text = `${row.subject} ${row.snippet}`;
@@ -194,18 +197,31 @@ export function scanRow(row: InboxRow, history: History): ScanResult {
 
   let score = 0;
   for (const reason of reasons) {
-    score += POINTS[reason.id];
+    score += POINTS[reason.id] ?? 0;
   }
-  if (pressure.length >= 2) score += POINTS.pressure;
+  if (pressure.length >= 2) score += 10;
   score = Math.min(score, 100);
 
-  const level: Level =
-    score >= DANGER_FROM ? 'danger' : score >= SUSPICIOUS_FROM ? 'suspicious' : 'none';
-
-  return { threadId: row.threadId, score, level, reasons };
+  return { threadId: row.threadId, score, level: levelOf(score), reasons };
 }
 
-export function rememberSender(history: History, row: InboxRow, now: number): void {
+// In strict mode both thresholds are a little lower.
+export function levelOf(score: number, sensitivity: Sensitivity = 'balanced'): Level {
+  const shift = sensitivity === 'strict' ? 5 : 0;
+  if (score >= DANGER_FROM - shift) return 'danger';
+  if (score >= SUSPICIOUS_FROM - shift) return 'suspicious';
+  return 'none';
+}
+
+export function rememberSender(
+  history: History,
+  row: Pick<InboxRow, 'threadId' | 'senderName' | 'senderEmail'>,
+  now: number,
+): void {
   if (!row.senderEmail || row.senderEmail in history.senders) return;
-  history.senders[row.senderEmail] = { name: normalizeName(row.senderName), firstSeen: now };
+  history.senders[row.senderEmail] = {
+    name: normalizeName(row.senderName),
+    firstSeen: now,
+    firstThread: row.threadId,
+  };
 }

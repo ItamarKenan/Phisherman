@@ -114,7 +114,7 @@ describe('scanRow', () => {
 
     const history = usedHistory();
     rememberSender(history, row(), 0);
-    expect(ids(row({ subject: 'Re: notes' }), history)).toEqual([]);
+    expect(ids(row({ threadId: 't2', subject: 'Re: notes' }), history)).toEqual([]);
   });
 
   it('scores pressure wording higher when it is of two kinds', () => {
@@ -182,6 +182,8 @@ describe('rememberSender', () => {
     rememberSender(history, row({ senderName: 'Dana  LEVI' }), 5);
     rememberSender(history, row({ senderName: 'Someone else' }), 9);
     rememberSender(history, row({ senderEmail: '' }), 9);
-    expect(history.senders).toEqual({ 'dana@example.org': { name: 'dana levi', firstSeen: 5 } });
+    expect(history.senders).toEqual({
+      'dana@example.org': { name: 'dana levi', firstSeen: 5, firstThread: 't1' },
+    });
   });
 });

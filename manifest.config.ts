@@ -21,6 +21,7 @@ export default defineManifest({
   default_locale: 'en',
   minimum_chrome_version: '120',
   background: { service_worker: 'src/background/main.ts', type: 'module' },
+  options_ui: { page: 'src/pages/options.html', open_in_tab: true },
   permissions: ['storage', 'alarms'],
   host_permissions: [...API_HOST_PERMISSIONS],
   content_security_policy: {

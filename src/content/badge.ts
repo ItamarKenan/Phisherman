@@ -65,6 +65,50 @@ const REASONS: Record<ReasonId, Record<Lang, string>> = {
     en: 'The attached document can contain macros ({d}).',
     he: 'המסמך המצורף יכול להכיל מאקרו ({d}).',
   },
+  'link-mismatch': {
+    en: 'A link shows one address but leads to another ({d}).',
+    he: 'קישור מציג כתובת אחת אבל מוביל לכתובת אחרת ({d}).',
+  },
+  'link-lookalike': {
+    en: 'A link leads to a domain that imitates a known one ({d}).',
+    he: 'קישור מוביל לדומיין שמחקה דומיין מוכר ({d}).',
+  },
+  'link-ip': {
+    en: 'A link leads to a bare IP address ({d}).',
+    he: 'קישור מוביל לכתובת IP במקום לשם אתר ({d}).',
+  },
+  'link-userinfo': {
+    en: 'A link hides its real destination after an @ sign ({d}).',
+    he: 'קישור מסתיר את היעד האמיתי שלו אחרי הסימן @ ({d}).',
+  },
+  'link-risky-tld': {
+    en: 'A link leads to a domain ending that is common in phishing ({d}).',
+    he: 'קישור מוביל לדומיין עם סיומת שנפוצה בפישינג ({d}).',
+  },
+  'new-domain': {
+    en: 'A domain in this message was registered only days ago: {d}.',
+    he: 'דומיין בהודעה נרשם לפני ימים ספורים: {d}.',
+  },
+  'hidden-text': {
+    en: 'The message hides text that asks for details or payment.',
+    he: 'בהודעה יש טקסט מוסתר שמבקש פרטים או תשלום.',
+  },
+  'hidden-instructions': {
+    en: 'The message hides text that tries to give instructions to an automatic checker.',
+    he: 'בהודעה יש טקסט מוסתר שמנסה לתת הוראות לכלי בדיקה אוטומטי.',
+  },
+  'provider-warning': {
+    en: 'Gmail itself warns about this message.',
+    he: 'Gmail עצמו מזהיר מפני ההודעה הזו.',
+  },
+  'unverified-sender': {
+    en: 'Gmail could not verify who sent this message.',
+    he: 'Gmail לא הצליח לאמת מי שלח את ההודעה.',
+  },
+  'sent-via': {
+    en: 'The message was sent through another domain ({d}).',
+    he: 'ההודעה נשלחה דרך דומיין אחר ({d}).',
+  },
 };
 
 const STYLE = `

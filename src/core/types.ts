@@ -45,6 +45,18 @@ export const REASON_IDS = [
   'double-extension',
   'dangerous-file',
   'macro-file',
+  // Only on the open message:
+  'link-mismatch',
+  'link-lookalike',
+  'link-ip',
+  'link-userinfo',
+  'link-risky-tld',
+  'new-domain',
+  'hidden-text',
+  'hidden-instructions',
+  'provider-warning',
+  'unverified-sender',
+  'sent-via',
 ] as const;
 
 export type ReasonId = (typeof REASON_IDS)[number];
