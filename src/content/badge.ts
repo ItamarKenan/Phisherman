@@ -143,11 +143,11 @@ export function tooltip(result: ScanResult, lang: Lang): string {
 
 // Adds the badge in front of the subject, or updates the one that is already there.
 export function markRow(cell: Element, result: ScanResult, lang: Lang): void {
-  if (result.level === 'none') return;
-
   let host = cell.querySelector(':scope > [data-phisherman]');
   if (host?.getAttribute('data-phisherman') === `${result.level}:${result.score}`) return;
   host?.remove();
+  // The full check of an opened message can clear a badge the list scan put there.
+  if (result.level === 'none') return;
 
   host = document.createElement('span');
   host.setAttribute('data-phisherman', `${result.level}:${result.score}`);

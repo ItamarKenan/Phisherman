@@ -57,6 +57,7 @@ export const openMessageSchema = z.object({
 export const messageSchema = z.object({
   type: z.literal('MESSAGE'),
   message: openMessageSchema,
+  account: z.object({ name: z.string().max(200), email: z.string().max(320) }),
 });
 
 export const resultsSchema = z.object({

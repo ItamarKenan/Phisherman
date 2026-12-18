@@ -8,3 +8,9 @@ id = "google-api-key"
 description = "Google API key (Gemini / AI Studio)"
 regex = '''AIza[0-9A-Za-z_\-]{35}'''
 keywords = ["AIza"]
+
+[[rules]]
+id = "google-api-key-new"
+description = "Google API key in the newer AQ. format"
+regex = '''AQ\.[0-9A-Za-z_\-]{40,}'''
+keywords = ["AQ."]

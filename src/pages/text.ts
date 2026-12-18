@@ -42,7 +42,8 @@ const TEXT = {
     strict: 'Strict (more warnings)',
     data: 'Data',
     deleteData: 'Delete saved data',
-    deleteConfirm: 'Delete the list of known senders and the saved domain checks?',
+    deleteConfirm:
+      'Delete the list of known senders, the saved domain checks and the saved model answers?',
     deleted: 'Deleted.',
     version: 'Version',
   },
@@ -83,7 +84,8 @@ const TEXT = {
     strict: 'מחמירה (יותר אזהרות)',
     data: 'נתונים',
     deleteData: 'מחיקת הנתונים השמורים',
-    deleteConfirm: 'למחוק את רשימת השולחים המוכרים ואת בדיקות הדומיינים השמורות?',
+    deleteConfirm:
+      'למחוק את רשימת השולחים המוכרים, את בדיקות הדומיינים ואת התשובות השמורות של המודל?',
     deleted: 'נמחק.',
     version: 'גרסה',
   },

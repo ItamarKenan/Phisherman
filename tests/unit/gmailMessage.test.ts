@@ -55,7 +55,11 @@ describe('readOpenMessage', () => {
   });
 
   it('builds a MESSAGE that passes validation', () => {
-    const message = { type: 'MESSAGE', message: readOpenMessage() };
+    const message = {
+      type: 'MESSAGE',
+      message: readOpenMessage(),
+      account: { name: 'Dana Levi', email: 'dana@example.com' },
+    };
     expect(parseMailTabMessage(message)).toEqual(message);
   });
 

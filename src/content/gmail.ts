@@ -1,4 +1,4 @@
-import type { InboxRow } from '../core/types.ts';
+import type { Account, InboxRow } from '../core/types.ts';
 
 // Gmail class names, checked against the live inbox on 2026-12-20.
 // Gmail changes these from time to time, so they are all kept here in one place.
@@ -103,4 +103,23 @@ export function watchGmail(onNewRows: (rows: InboxRow[]) => void, onChange: () =
   }).observe(document.body, { childList: true, subtree: true });
 
   check();
+}
+
+// The signed-in account, from the account button: "Google Account: Name (address), ...".
+export function readAccount(): Account {
+  const label =
+    document
+      .querySelector('a[href^="https://accounts.google.com/"][aria-label*="@"]')
+      ?.getAttribute('aria-label') ?? '';
+  const email =
+    label.match(/\(([^()\s]+@[^()\s]+)\)/)?.[1] ??
+    document.title.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/)?.[0] ??
+    '';
+  const colon = label.indexOf(':');
+  const bracket = label.indexOf('(');
+  const name = colon !== -1 && bracket > colon ? label.slice(colon + 1, bracket) : '';
+  return {
+    name: clean(name.replace(/[\u200e\u200f\u202a-\u202e]/g, ''), 200),
+    email: clean(email, 320).toLowerCase(),
+  };
 }

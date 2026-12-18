@@ -6,18 +6,21 @@ import {
   parseMailTabMessage,
   type WorkerMessage,
 } from '../core/messages.ts';
-import { checkMessage, domainsToCheck } from '../core/rules.ts';
 import { providerForHost } from '../core/config/hosts.ts';
 import { levelOf, rememberSender, scanRow } from '../core/scan.ts';
 import { needsConsent, type Settings } from '../core/settings.ts';
-import type { InboxRow, OpenMessage, ScanResult } from '../core/types.ts';
+import type { Account, InboxRow, OpenMessage, ScanResult } from '../core/types.ts';
+import { askModel, checkOpen } from './analyse.ts';
 import { loadHistory, saveHistory } from './history.ts';
-import { domainAges } from './rdap/lookup.ts';
 import { isTrustedMailTab } from './senderCheck.ts';
 import { loadSettings } from './settings.ts';
 
 // Batches are handled one after another so two tabs never overwrite each other's history.
 let queue = Promise.resolve();
+
+// Model requests also go one at a time, in their own queue, so a slow answer does not hold up
+// the inbox scans and two requests never update the budget or the saved answers together.
+let modelQueue = Promise.resolve();
 
 // Whether protection is on for the mail site this tab shows.
 function protects(settings: Settings, port: chrome.runtime.Port): boolean {
@@ -25,6 +28,28 @@ function protects(settings: Settings, port: chrome.runtime.Port): boolean {
   const provider = providerForHost(host);
   if (!settings.enabled || !provider) return false;
   return provider === 'gmail' ? settings.gmail : settings.outlook;
+}
+
+// Rules first, shown at once. The model's answer follows.
+async function openMessage(
+  message: OpenMessage,
+  account: Account,
+  lang: 'he' | 'en',
+  port: chrome.runtime.Port,
+): Promise<void> {
+  const settings = await loadSettings();
+  if (!protects(settings, port)) return;
+
+  const { check, input } = await checkOpen(message, account, lang);
+  const { threadId, score, reasons } = check;
+  sendResults([{ threadId, score, level: levelOf(score, settings.sensitivity), reasons }], port);
+
+  modelQueue = modelQueue
+    .then(() => askModel(input, check, settings))
+    .then((final) =>
+      sendResults([{ threadId, score: final.score, level: final.level, reasons }], port),
+    )
+    .catch(console.error);
 }
 
 async function scanRows(rows: InboxRow[], port: chrome.runtime.Port): Promise<void> {
@@ -46,23 +71,6 @@ async function scanRows(rows: InboxRow[], port: chrome.runtime.Port): Promise<vo
   if (flagged.length > 0) sendResults(flagged, port);
 }
 
-// The open message is checked with everything we can see in it. For now its result replaces
-// the badge of its row in the list; the panel next to the message comes with the Gemini step.
-async function checkOpen(message: OpenMessage, port: chrome.runtime.Port): Promise<void> {
-  const settings = await loadSettings();
-  if (!protects(settings, port)) return;
-
-  const ages = await domainAges(domainsToCheck(message));
-  const history = await loadHistory();
-  const result = checkMessage(message, history, ages);
-  result.level = levelOf(result.score, settings.sensitivity);
-
-  rememberSender(history, message, Date.now());
-  await saveHistory(history);
-
-  if (result.level !== 'none') sendResults([result], port);
-}
-
 function sendResults(results: ScanResult[], port: chrome.runtime.Port): void {
   const message: WorkerMessage = { type: 'RESULTS', results };
   try {
@@ -80,16 +88,22 @@ chrome.runtime.onConnect.addListener((port) => {
     return;
   }
 
+  let lang: 'he' | 'en' = 'en';
+
   port.onMessage.addListener((raw: unknown) => {
     const message = parseMailTabMessage(raw);
     if (!message) return;
 
     if (message.type === 'HELLO') {
+      lang = message.pageLang.startsWith('he') || message.pageLang.startsWith('iw') ? 'he' : 'en';
       port.postMessage({ type: 'HELLO_ACK', protocol: PROTOCOL_VERSION } satisfies WorkerMessage);
     } else if (message.type === 'ROWS') {
       queue = queue.then(() => scanRows(message.rows, port)).catch(console.error);
     } else if (message.type === 'MESSAGE') {
-      queue = queue.then(() => checkOpen(message.message, port)).catch(console.error);
+      const { account } = message;
+      queue = queue
+        .then(() => openMessage(message.message, account, lang, port))
+        .catch(console.error);
     }
   });
 });

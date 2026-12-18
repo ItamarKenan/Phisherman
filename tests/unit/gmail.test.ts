@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { readRow, readRows } from '../../src/content/gmail.ts';
+import { readAccount, readRow, readRows } from '../../src/content/gmail.ts';
 import { parseMailTabMessage } from '../../src/core/messages.ts';
 
 const fixture = readFileSync(resolve(import.meta.dirname, '../fixtures/gmail-inbox.html'), 'utf8');
@@ -68,5 +68,25 @@ describe('readRow', () => {
     const subject = document.querySelector('span.bog')!;
     subject.textContent = 'x'.repeat(5000);
     expect(readRows(document)[0]?.subject).toHaveLength(1000);
+  });
+});
+
+describe('readAccount', () => {
+  it('reads the name and address from the account button', () => {
+    document.body.replaceChildren();
+    const button = document.createElement('a');
+    button.href = 'https://accounts.google.com/SignOutOptions';
+    button.setAttribute(
+      'aria-label',
+      'Google Account: \u202bדנה לוי\u202c\u200e  \n(Dana.Levi@example.com), signed in',
+    );
+    document.body.append(button);
+    expect(readAccount()).toEqual({ name: 'דנה לוי', email: 'dana.levi@example.com' });
+  });
+
+  it('falls back to the address in the page title', () => {
+    document.body.replaceChildren();
+    document.title = 'Inbox (3) - dana@example.com - Gmail';
+    expect(readAccount()).toEqual({ name: '', email: 'dana@example.com' });
   });
 });

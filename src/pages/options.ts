@@ -54,6 +54,7 @@ for (const radio of document.querySelectorAll<HTMLInputElement>('[name=sensitivi
 
 // Takes effect at once: the service worker reads the settings for every message.
 withdraw.addEventListener('click', () => {
+  void chrome.storage.local.remove('answers');
   void save((settings) => {
     settings.consent = { choice: 'local', version: settings.consent?.version ?? 0, at: Date.now() };
   });
@@ -61,7 +62,7 @@ withdraw.addEventListener('click', () => {
 
 document.getElementById('delete')!.addEventListener('click', () => {
   if (!confirm(text('deleteConfirm'))) return;
-  void chrome.storage.local.remove(['senders', 'rdap']).then(() => {
+  void chrome.storage.local.remove(['senders', 'rdap', 'answers']).then(() => {
     document.getElementById('deleted')!.hidden = false;
   });
 });

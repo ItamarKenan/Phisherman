@@ -124,6 +124,12 @@ function sameNameElsewhere(history: History, name: string, email: string): strin
   return null;
 }
 
+// A sender counts as known once we saw them in another conversation.
+export function isKnown(history: History, email: string, threadId: string): boolean {
+  const record = history.senders[email];
+  return record !== undefined && record.firstThread !== threadId;
+}
+
 export function scanRow(row: InboxRow, history: History): ScanResult {
   const reasons: Reason[] = [];
   const add = (id: ReasonId, detail?: string) => {
@@ -134,9 +140,7 @@ export function scanRow(row: InboxRow, history: History): ScanResult {
   const email = row.senderEmail;
   const host = domainOf(email);
   const localPart = email.split('@')[0] ?? '';
-  // A sender counts as known once we saw them in another conversation.
-  const record = history.senders[email];
-  const known = record !== undefined && record.firstThread !== row.threadId;
+  const known = isKnown(history, email, row.threadId);
   const learning = Object.keys(history.senders).length < LEARNING_SENDERS;
   const freeMail = FREE_MAIL.some((domain) => isUnder(host, domain));
   const text = `${row.subject} ${row.snippet}`;

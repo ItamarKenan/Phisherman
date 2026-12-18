@@ -13,7 +13,7 @@ import {
 } from './domains.ts';
 import { BRANDS, FREE_MAIL, PRESSURE_WORDS, RISKY_TLDS } from './lists.ts';
 import { levelOf, scanRow, type History } from './scan.ts';
-import type { Link, OpenMessage, Reason, ReasonId, ScanResult } from './types.ts';
+import type { LlmAnswer, Link, OpenMessage, Reason, ReasonId, ScanResult } from './types.ts';
 
 const POINTS: Partial<Record<ReasonId, number>> = {
   'link-mismatch': 45,
@@ -29,7 +29,29 @@ const POINTS: Partial<Record<ReasonId, number>> = {
   'sent-via': 10,
 };
 
+// Strong findings. When one of them fired, the language model can raise the score but not lower it.
+const HIGH: ReasonId[] = [
+  'brand-name',
+  'lookalike',
+  'foreign-letters',
+  'known-name-new-address',
+  'double-extension',
+  'dangerous-file',
+  'link-mismatch',
+  'link-lookalike',
+  'link-ip',
+  'link-userinfo',
+  'new-domain',
+  'hidden-instructions',
+  'unverified-sender',
+];
+
 export const NEW_DOMAIN_DAYS = 30;
+
+export interface MessageCheck extends ScanResult {
+  ruleScore: number; // the rules alone, before the floor
+  floor: number; // the lowest the final score may be
+}
 const MAX_DOMAIN_LOOKUPS = 5;
 
 // Text that tries to talk to an automatic analyser, like the language model in the next step.
@@ -49,7 +71,7 @@ const PROVIDER_WARNING = /dangerous|phishing|be careful|suspicious|מסוכנ|פ
 const PROVIDER_UNVERIFIED =
   /could ?n[o']t verify|unverified|not verified|לא (הצליח|ניתן) לאמת|לא אומת/i;
 
-function hostOf(href: string): string {
+export function hostOf(href: string): string {
   try {
     return new URL(href).hostname.toLowerCase();
   } catch {
@@ -58,7 +80,7 @@ function hostOf(href: string): string {
 }
 
 // A link text such as "www.paypal.com" or "https://paypal.com/login" names a domain.
-function domainInText(text: string): string | null {
+export function domainInText(text: string): string | null {
   const match = text.trim().match(/^(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})(?:[/:?#]\S*)?$/i);
   return match ? match[1]!.toLowerCase() : null;
 }
@@ -126,7 +148,7 @@ export function checkMessage(
   message: OpenMessage,
   history: History,
   ages: Record<string, number | null>,
-): ScanResult {
+): MessageCheck {
   const first = scanRow(
     {
       threadId: message.threadId,
@@ -189,6 +211,20 @@ export function checkMessage(
   const strong: ReasonId[] = ['link-mismatch', 'new-domain', 'double-extension', 'dangerous-file'];
   if (ids.includes('brand-name') && strong.some((id) => ids.includes(id))) critical();
 
-  score = Math.max(Math.min(score, 100), floor);
-  return { threadId: message.threadId, score, level: levelOf(score), reasons };
+  const ruleScore = Math.min(score, 100);
+  if (ids.some((id) => HIGH.includes(id))) floor = Math.max(floor, ruleScore);
+  score = Math.max(ruleScore, floor);
+  return { threadId: message.threadId, score, level: levelOf(score), reasons, ruleScore, floor };
+}
+
+// Rules and the model together: the model gets more weight, but it cannot go below the floor.
+export function finalScore(check: MessageCheck, answer: LlmAnswer | null): number {
+  if (!answer) return check.score;
+
+  let floor = check.floor;
+  if (answer.riskScore >= 80 && answer.confidence === 'high') floor = Math.max(floor, 70);
+  if (answer.injectionSuspected) floor = Math.max(floor, 40);
+
+  const blend = Math.round(0.4 * check.ruleScore + 0.6 * answer.riskScore);
+  return Math.min(Math.max(blend, floor), 100);
 }

@@ -10,7 +10,7 @@ import {
 } from '../core/messages.ts';
 import type { ScanResult } from '../core/types.ts';
 import { markRow, pageLang } from './badge.ts';
-import { findRows, subjectCell, watchGmail } from './gmail.ts';
+import { findRows, readAccount, subjectCell, watchGmail } from './gmail.ts';
 import { openMessageId, readOpenMessage } from './gmailMessage.ts';
 
 const BATCH_SIZE = 100;
@@ -38,7 +38,7 @@ function checkOpenMessage(provider: Provider): void {
   const message = readOpenMessage();
   if (!message) return;
   lastMessageId = id;
-  send(provider, { type: 'MESSAGE', message });
+  send(provider, { type: 'MESSAGE', message, account: readAccount() });
 }
 
 function connect(provider: Provider): chrome.runtime.Port {

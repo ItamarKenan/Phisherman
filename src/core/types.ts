@@ -74,3 +74,50 @@ export interface ScanResult {
   level: Level;
   reasons: Reason[];
 }
+
+// The user's own account, so their name and address can be removed before anything is sent.
+export interface Account {
+  name: string;
+  email: string;
+}
+
+export type LlmStatus =
+  | 'used'
+  | 'cached'
+  | 'skipped_known_clean'
+  | 'skipped_local_only'
+  | 'skipped_no_consent'
+  | 'skipped_budget'
+  | 'skipped_empty'
+  | 'failed_guard'
+  | 'failed_network'
+  | 'failed_quota'
+  | 'failed_auth'
+  | 'failed_blocked'
+  | 'failed_invalid';
+
+// What the language model said about the wording, after we checked its answer.
+export interface LlmAnswer {
+  riskScore: number;
+  confidence: 'low' | 'medium' | 'high';
+  tactics: string[];
+  identityConsistent: 'yes' | 'no' | 'unclear';
+  explanation: string;
+  evidence: { quote: string; reason: string }[];
+  injectionSuspected: boolean;
+}
+
+// The full result for an opened message.
+export interface Analysis {
+  threadId: string;
+  messageId: string;
+  ruleScore: number;
+  modelScore: number | null;
+  score: number;
+  level: Level;
+  reasons: Reason[];
+  llmStatus: LlmStatus;
+  llm: LlmAnswer | null;
+  redaction: Record<string, number>;
+  analyzedAt: number;
+}

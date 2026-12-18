@@ -2,8 +2,9 @@
 //
 //  1. The manifest declares exactly the permissions and hosts on the allow-list below.
 //  2. The API key (from .env.local, when one is set) appears only in service-worker code and never
-//     in a file the content script loads.
-//  3. Content-script code contains no reference to the Gemini endpoint or its key header.
+//     in a file the content script or the extension pages load.
+//  3. Content-script and extension-page code contain no reference to the Gemini endpoint,
+//     its key header or the domain-age service.
 //  4. Bundle sizes stay within budget.
 //
 // The allow-lists are written out here on purpose, not imported from the source: widening what
@@ -111,8 +112,19 @@ const workerEntry = manifest.background?.service_worker;
 if (!workerEntry) fail('manifest has no background service worker');
 const workerFiles = workerEntry ? reachable([workerEntry]) : new Set();
 const contentFiles = reachable(contentScripts.flatMap((script) => script.js ?? []));
+
 const allJs = listFiles(dist).filter((file) => file.endsWith('.js'));
 const rel = (file) => posix.normalize(relative(dist, file).split('\\').join('/'));
+// Scripts loaded by the extension's own pages (welcome, options).
+const pageEntries = listFiles(dist)
+  .filter((file) => file.endsWith('.html'))
+  .flatMap((file) =>
+    [...readFileSync(file, 'utf8').matchAll(/<script[^>]+src="([^"]+\.js)"/g)].map((m) =>
+      m[1].startsWith('/') ? m[1].slice(1) : rel(resolve(dirname(file), m[1])),
+    ),
+  );
+const pageFiles = reachable(pageEntries);
+if (pageEntries.length === 0) fail('no scripts found for the extension pages');
 
 // ---- 2. API key isolation ---------------------------------------------------------------------
 
@@ -134,16 +146,17 @@ if (apiKey) {
   for (const file of listFiles(dist)) {
     if (!readFileSync(file, 'utf8').includes(apiKey)) continue;
     if (contentFiles.has(file)) fail(`API key found in content-script code: ${rel(file)}`);
+    else if (pageFiles.has(file)) fail(`API key found in extension-page code: ${rel(file)}`);
     else if (!workerFiles.has(file)) fail(`API key found outside the service worker: ${rel(file)}`);
   }
 }
 
-// ---- 3. content-script code stays away from the network endpoints -----------------------------
+// ---- 3. content-script and page code stay away from the network endpoints --------------------
 
-for (const file of contentFiles) {
+for (const file of [...contentFiles, ...pageFiles]) {
   const source = readFileSync(file, 'utf8');
   for (const needle of FORBIDDEN_IN_CONTENT) {
-    if (source.includes(needle)) fail(`content-script code references "${needle}": ${rel(file)}`);
+    if (source.includes(needle)) fail(`content or page code references "${needle}": ${rel(file)}`);
   }
 }
 
@@ -164,6 +177,7 @@ if (workerSize > SIZE_BUDGET.worker) {
 const kb = (bytes) => `${(bytes / 1024).toFixed(1)} kB`;
 console.log(`check-bundle: ${allJs.length} script files in dist`);
 console.log(`  content script: ${contentFiles.size} file(s), ${kb(contentSize)}`);
+console.log(`  extension pages: ${pageFiles.size} file(s)`);
 console.log(`  service worker: ${workerFiles.size} file(s), ${kb(workerSize)}`);
 console.log(
   `  API key check:  ${apiKey ? 'key present in .env.local, isolation verified' : 'no key configured, skipped'}`,
