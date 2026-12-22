@@ -4,7 +4,7 @@
  */
 
 import { z } from 'zod';
-import { REASON_IDS } from './types.ts';
+import { LLM_STATUSES, REASON_IDS } from './types.ts';
 
 // Extension pages and content scripts forbid `eval`. This stops zod from probing for it.
 z.config({ jitless: true });
@@ -24,6 +24,8 @@ export const helloSchema = z.object({
   pageLang: z.string().max(35),
 });
 
+const accountSchema = z.object({ name: z.string().max(200), email: z.string().max(320) });
+
 export const inboxRowSchema = z.object({
   threadId: z.string().min(1).max(100),
   lastMessageId: z.string().max(100),
@@ -38,6 +40,7 @@ export const inboxRowSchema = z.object({
 export const rowsSchema = z.object({
   type: z.literal('ROWS'),
   rows: z.array(inboxRowSchema).max(100),
+  account: accountSchema,
 });
 
 export const openMessageSchema = z.object({
@@ -57,8 +60,24 @@ export const openMessageSchema = z.object({
 export const messageSchema = z.object({
   type: z.literal('MESSAGE'),
   message: openMessageSchema,
-  account: z.object({ name: z.string().max(200), email: z.string().max(320) }),
+  account: accountSchema,
 });
+
+// The user's own verdict on an opened message, from the panel. null takes it back.
+export const reportSchema = z.object({
+  type: z.literal('REPORT'),
+  messageId: z.string().min(1).max(100),
+  label: z.enum(['safe', 'phishing']).nullable(),
+});
+
+// Trust or block the sender of an opened message. null takes it back.
+export const senderSchema = z.object({
+  type: z.literal('SENDER'),
+  messageId: z.string().min(1).max(100),
+  trust: z.enum(['trusted', 'blocked']).nullable(),
+});
+
+const reasonSchema = z.object({ id: z.enum(REASON_IDS), detail: z.string().max(300).optional() });
 
 export const resultsSchema = z.object({
   type: z.literal('RESULTS'),
@@ -68,12 +87,30 @@ export const resultsSchema = z.object({
         threadId: z.string().min(1).max(100),
         score: z.number().int().min(0).max(100),
         level: z.enum(['none', 'suspicious', 'danger']),
-        reasons: z
-          .array(z.object({ id: z.enum(REASON_IDS), detail: z.string().max(300).optional() }))
-          .max(20),
+        reasons: z.array(reasonSchema).max(30),
       }),
     )
     .max(100),
+});
+
+// The result for the opened message, for the panel above it. Sent twice: first from the rules
+// alone (final: false), then again once the language model answered or was skipped.
+export const analysisSchema = z.object({
+  type: z.literal('ANALYSIS'),
+  threadId: z.string().min(1).max(100),
+  messageId: z.string().min(1).max(100),
+  final: z.boolean(),
+  score: z.number().int().min(0).max(100),
+  level: z.enum(['none', 'suspicious', 'danger']),
+  reasons: z.array(reasonSchema).max(30),
+  status: z.enum(LLM_STATUSES).nullable(),
+  ruleScore: z.number().int().min(0).max(100),
+  modelScore: z.number().int().min(0).max(100).nullable(),
+  explanation: z.string().max(300),
+  evidence: z.array(z.object({ quote: z.string().max(160), reason: z.string().max(160) })).max(3),
+  redaction: z.record(z.string().max(30), z.number().int().min(0)),
+  userLabel: z.enum(['safe', 'phishing']).nullable(),
+  trust: z.enum(['trusted', 'blocked']).nullable(),
 });
 
 export const helloAckSchema = z.object({
@@ -86,15 +123,22 @@ export const mailTabMessageSchema = z.discriminatedUnion('type', [
   helloSchema,
   rowsSchema,
   messageSchema,
+  reportSchema,
+  senderSchema,
 ]);
 
 /** Messages the service worker may send to a mail tab. */
-export const workerMessageSchema = z.discriminatedUnion('type', [helloAckSchema, resultsSchema]);
+export const workerMessageSchema = z.discriminatedUnion('type', [
+  helloAckSchema,
+  resultsSchema,
+  analysisSchema,
+]);
 
 export type Hello = z.infer<typeof helloSchema>;
 export type Rows = z.infer<typeof rowsSchema>;
 export type Results = z.infer<typeof resultsSchema>;
 export type HelloAck = z.infer<typeof helloAckSchema>;
+export type AnalysisMessage = z.infer<typeof analysisSchema>;
 export type MailTabMessage = z.infer<typeof mailTabMessageSchema>;
 export type WorkerMessage = z.infer<typeof workerMessageSchema>;
 

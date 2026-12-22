@@ -62,3 +62,145 @@ button.main {
 [hidden] {
   display: none;
 }
+
+/* Statistics page */
+main.wide {
+  max-width: 1040px;
+}
+
+h3 {
+  font-size: 14px;
+  margin: 12px 0 4px;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.card {
+  border: 1px solid #d0d7de;
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.card strong {
+  display: block;
+  font-size: 26px;
+}
+
+.card span {
+  color: #57606a;
+  font-size: 13px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 0 32px;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14px;
+}
+
+th,
+td {
+  padding: 4px 8px 4px 0;
+  text-align: start;
+  vertical-align: middle;
+}
+
+table.list tr + tr {
+  border-top: 1px solid #eaeef2;
+}
+
+td:nth-child(2):has(.bar) {
+  width: 45%;
+}
+
+.bar {
+  height: 10px;
+  min-width: 2px;
+  border-radius: 3px;
+  background: #57606a;
+}
+
+.timeline {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 140px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #d0d7de;
+}
+
+.column {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+/* Each verdict has its own pattern as well as its own colour. */
+.part.phishing {
+  background: #b3261e;
+}
+
+.part.suspicious {
+  background: repeating-linear-gradient(45deg, #b25e00 0 3px, #e8a65a 3px 6px);
+}
+
+.part.safe {
+  background: #1e6b3a;
+}
+
+.part.incomplete {
+  background: repeating-linear-gradient(-45deg, #8c959f 0 2px, #d0d7de 2px 5px);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 8px 0;
+  font-size: 13px;
+}
+
+.legend i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-inline-end: 6px;
+  vertical-align: -1px;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.pager button {
+  margin: 0;
+}
+
+#layers {
+  width: auto;
+}
+
+#layers td + td {
+  padding-inline-start: 24px;
+  font-weight: bold;
+}

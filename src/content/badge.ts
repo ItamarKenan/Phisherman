@@ -1,6 +1,6 @@
 import type { Reason, ReasonId, ScanResult } from '../core/types.ts';
 
-type Lang = 'he' | 'en';
+export type Lang = 'he' | 'en';
 
 const LABELS = {
   en: { suspicious: 'Suspicious', danger: 'Very suspicious', score: 'score' },
@@ -36,6 +36,10 @@ const REASONS: Record<ReasonId, Record<Lang, string>> = {
   'known-name-new-address': {
     en: 'The name matches someone who writes to you from {d}, but this address is new.',
     he: 'השם זהה לשולח שכותב לך מ-{d}, אבל הכתובת הזו חדשה.',
+  },
+  'blocked-sender': {
+    en: 'You blocked this sender.',
+    he: 'חסמת את השולח הזה.',
   },
   pressure: {
     en: 'Pressure wording: {d}.',
@@ -129,10 +133,21 @@ export function pageLang(): Lang {
   return document.documentElement.lang.toLowerCase().startsWith('he') ? 'he' : 'en';
 }
 
-export function reasonText(reason: Reason, lang: Lang): string {
-  // Direction marks in a file name could make the tooltip show something else.
+// The reason's text split around its detail: [text, detail, text, ...], so the panel can
+// show the detail (often a domain) in its own direction.
+export function reasonParts(reason: Reason, lang: Lang): string[] {
+  // Direction marks in a file name could make the text show something else.
   const detail = (reason.detail ?? '').replace(/[\u202a-\u202e\u2066-\u2069]/g, '');
-  return REASONS[reason.id][lang].replaceAll('{d}', detail);
+  const parts: string[] = [];
+  REASONS[reason.id][lang].split('{d}').forEach((text, i) => {
+    if (i > 0) parts.push(detail);
+    parts.push(text);
+  });
+  return parts;
+}
+
+export function reasonText(reason: Reason, lang: Lang): string {
+  return reasonParts(reason, lang).join('');
 }
 
 export function tooltip(result: ScanResult, lang: Lang): string {

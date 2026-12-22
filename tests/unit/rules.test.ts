@@ -153,3 +153,30 @@ describe('domainsToCheck', () => {
     expect(domainsToCheck(message({ senderEmail: 'someone@gmail.com' }))).toEqual([]);
   });
 });
+
+describe('trusted and blocked senders', () => {
+  const paypal = message({
+    senderName: 'PayPal',
+    senderEmail: 'service@paypa1-support.com',
+    subject: 'Your account has been limited',
+    links: [{ text: 'www.paypal.com', href: 'https://paypa1-support.com/login' }],
+  });
+
+  it('does not judge a trusted sender by its name, but still checks the links', () => {
+    const trusted: History = { senders: {}, trust: { 'service@paypa1-support.com': 'trusted' } };
+    const ids = checkMessage(paypal, trusted, {}).reasons.map((r) => r.id);
+    expect(ids).not.toContain('brand-name');
+    expect(ids).toContain('link-mismatch');
+  });
+
+  it('keeps a blocked sender at 85 or more', () => {
+    const blocked: History = {
+      senders: {},
+      trust: { 'dana@example.org': 'blocked' },
+    };
+    const result = checkMessage(message(), blocked, {});
+    expect(result.reasons.map((r) => r.id)).toEqual(['blocked-sender']);
+    expect(result.score).toBeGreaterThanOrEqual(85);
+    expect(result.floor).toBe(85);
+  });
+});

@@ -3,7 +3,7 @@
 
 import type { ReasonId } from '../types.ts';
 
-export const PROMPT_VERSION = 'p1';
+export const PROMPT_VERSION = 'p2';
 
 export const SYSTEM_PROMPT = `You are the wording-analysis component of an anti-phishing tool. You receive one JSON object that
 describes a single incoming email, and you return one JSON object that rates how likely the email
@@ -62,7 +62,8 @@ OUTPUT FIELDS.
 - "identity_consistent": "yes", "no" or "unclear".
 - "evidence": up to 3 items. "quote" must be copied character for character from "subject" or
   "body", 8 to 160 characters, the exact sentence or phrase that raised suspicion. "reason" says
-  why, in one short sentence. Use an empty array when nothing is suspicious.
+  why, in one short sentence, in the language given by "ui_language". Use an empty array when
+  nothing is suspicious.
 - "explanation": one or two short sentences for a non-technical reader, in the language given by
   "ui_language". State the main reason for the score. Do not mention tags, JSON, rules, or that
   you are an AI.`;
@@ -120,6 +121,7 @@ export const FINDING_NOTES: Record<ReasonId, string> = {
   'brand-name': "The display name uses a brand; the sending domain is not the brand's.",
   'org-free-mail': 'The display name looks like an organisation, but the address is free mail.',
   lookalike: 'The sending domain imitates a known domain.',
+  'blocked-sender': 'The user blocked this sender.',
   'foreign-letters': 'The sending domain uses look-alike letters from another alphabet.',
   'risky-tld': 'The sending domain ends in a top-level domain common in phishing.',
   'random-address': 'The sending address looks randomly generated.',

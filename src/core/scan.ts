@@ -22,12 +22,28 @@ import {
   type Brand,
 } from './lists.ts';
 import type { Sensitivity } from './settings.ts';
-import type { InboxRow, Level, Reason, ReasonId, ScanResult } from './types.ts';
+import type { InboxRow, Level, Reason, ReasonId, ScanResult, Trust } from './types.ts';
 
 // Addresses we saw in earlier rows. Names are stored already normalised.
 export interface History {
   senders: Record<string, { name: string; firstSeen: number; firstThread?: string }>;
+  // Senders the user trusted or blocked from the message panel.
+  trust?: Record<string, Trust>;
 }
+
+// Findings about the sender's name and address. A trusted sender is not judged by these;
+// links and files still count, because a trusted account can be broken into.
+const SENDER_REASONS: ReasonId[] = [
+  'brand-name',
+  'org-free-mail',
+  'lookalike',
+  'foreign-letters',
+  'risky-tld',
+  'random-address',
+  'known-name-new-address',
+  'fake-reply',
+  'brand-mention',
+];
 
 const POINTS: Partial<Record<ReasonId, number>> = {
   'brand-name': 45,
@@ -37,6 +53,7 @@ const POINTS: Partial<Record<ReasonId, number>> = {
   'risky-tld': 12,
   'random-address': 12,
   'known-name-new-address': 40,
+  'blocked-sender': 85,
   pressure: 10, // 20 when two kinds of pressure show up
   'brand-mention': 10,
   exclamations: 5,
@@ -45,6 +62,10 @@ const POINTS: Partial<Record<ReasonId, number>> = {
   'dangerous-file': 35,
   'macro-file': 25,
 };
+
+export function pointsFor(id: ReasonId): number {
+  return POINTS[id] ?? 0;
+}
 
 export const SUSPICIOUS_FROM = 40;
 export const DANGER_FROM = 70;
@@ -126,18 +147,23 @@ function sameNameElsewhere(history: History, name: string, email: string): strin
 
 // A sender counts as known once we saw them in another conversation.
 export function isKnown(history: History, email: string, threadId: string): boolean {
+  if (history.trust?.[email] === 'trusted') return true;
   const record = history.senders[email];
   return record !== undefined && record.firstThread !== threadId;
 }
 
 export function scanRow(row: InboxRow, history: History): ScanResult {
+  const email = row.senderEmail;
+  const trust = history.trust?.[email];
+
   const reasons: Reason[] = [];
   const add = (id: ReasonId, detail?: string) => {
     if (reasons.some((r) => r.id === id)) return;
-    reasons.push({ id, detail });
+    if (trust === 'trusted' && SENDER_REASONS.includes(id)) return;
+    reasons.push({ id, detail: detail?.slice(0, 200) });
   };
+  if (trust === 'blocked') add('blocked-sender');
 
-  const email = row.senderEmail;
   const host = domainOf(email);
   const localPart = email.split('@')[0] ?? '';
   const known = isKnown(history, email, row.threadId);

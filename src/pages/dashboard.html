@@ -1,0 +1,107 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Phisherman</title>
+    <link rel="stylesheet" href="./pages.css" />
+  </head>
+  <body>
+    <main class="wide">
+      <h1 data-text="statsTitle"></h1>
+
+      <div class="choices">
+        <label
+          ><span data-text="account"></span>
+          <select id="account"></select
+        ></label>
+        <label
+          ><span data-text="range"></span>
+          <select id="range">
+            <option value="7" data-text="days7"></option>
+            <option value="30" data-text="days30" selected></option>
+            <option value="90" data-text="days90"></option>
+            <option value="0" data-text="allDays"></option>
+          </select>
+        </label>
+      </div>
+
+      <p id="learning" class="note" hidden></p>
+      <p id="empty" data-text="statsEmpty" hidden></p>
+
+      <div id="content" hidden>
+        <div id="cards" class="cards"></div>
+
+        <section>
+          <h2 data-text="timeline"></h2>
+          <div id="timeline" class="timeline"></div>
+          <div id="legend" class="legend"></div>
+          <details>
+            <summary data-text="asTable"></summary>
+            <table id="timelineTable"></table>
+          </details>
+        </section>
+
+        <section>
+          <h2 data-text="layers"></h2>
+          <table id="layers"></table>
+        </section>
+
+        <div class="grid">
+          <section>
+            <h2 data-text="brands"></h2>
+            <table id="brands"></table>
+          </section>
+          <section>
+            <h2 data-text="tactics"></h2>
+            <table id="tactics"></table>
+          </section>
+          <section>
+            <h2 data-text="signals"></h2>
+            <table id="signals"></table>
+          </section>
+          <section>
+            <h2 data-text="domains"></h2>
+            <table id="domains"></table>
+          </section>
+          <section>
+            <h2 data-text="privacy"></h2>
+            <h3 data-text="removedTitle"></h3>
+            <table id="redactions"></table>
+            <h3 data-text="sentTitle2"></h3>
+            <table id="llm"></table>
+          </section>
+          <section>
+            <h2 data-text="corrections"></h2>
+            <p id="corrections"></p>
+            <h2 data-text="health"></h2>
+            <p id="health"></p>
+          </section>
+        </div>
+
+        <section>
+          <h2 data-text="recent"></h2>
+          <select id="filter">
+            <option value="" data-text="allVerdicts"></option>
+            <option value="phishing" data-text="phishing"></option>
+            <option value="suspicious" data-text="suspicious"></option>
+            <option value="safe" data-text="safe"></option>
+            <option value="incomplete" data-text="incomplete"></option>
+            <option value="corrections" data-text="onlyCorrections"></option>
+          </select>
+          <table id="recent" class="list"></table>
+          <div class="pager">
+            <button id="previous" data-text="previous"></button>
+            <span id="page"></span>
+            <button id="next" data-text="next"></button>
+          </div>
+        </section>
+
+        <section>
+          <button id="export" data-text="exportData"></button>
+          <button id="deleteAccount" data-text="deleteAccount"></button>
+        </section>
+      </div>
+    </main>
+    <script type="module" src="./dashboard.ts"></script>
+  </body>
+</html>

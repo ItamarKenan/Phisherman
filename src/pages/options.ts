@@ -62,7 +62,8 @@ withdraw.addEventListener('click', () => {
 
 document.getElementById('delete')!.addEventListener('click', () => {
   if (!confirm(text('deleteConfirm'))) return;
-  void chrome.storage.local.remove(['senders', 'rdap', 'answers']).then(() => {
+  const saved = ['senders', 'trust', 'rdap', 'answers', 'accounts', 'rowLog', 'records'];
+  void chrome.storage.local.remove(saved).then(() => {
     document.getElementById('deleted')!.hidden = false;
   });
 });

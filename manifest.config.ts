@@ -22,6 +22,8 @@ export default defineManifest({
   minimum_chrome_version: '120',
   background: { service_worker: 'src/background/main.ts', type: 'module' },
   options_ui: { page: 'src/pages/options.html', open_in_tab: true },
+  // No popup: the toolbar button opens the statistics page.
+  action: { default_title: 'Phisherman' },
   permissions: ['storage', 'alarms'],
   host_permissions: [...API_HOST_PERMISSIONS],
   content_security_policy: {

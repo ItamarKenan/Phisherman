@@ -46,7 +46,8 @@ describe('readRows', () => {
   });
 
   it('builds a ROWS message that passes validation', () => {
-    const message = { type: 'ROWS', rows: readRows(document) };
+    const account = { name: 'Dana Levi', email: 'dana@example.org' };
+    const message = { type: 'ROWS', rows: readRows(document), account };
     expect(parseMailTabMessage(message)).toEqual(message);
   });
 });

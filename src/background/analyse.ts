@@ -6,31 +6,39 @@ import type { Outcome } from '../core/llm/validate.ts';
 import { checkMessage, domainsToCheck, finalScore, type MessageCheck } from '../core/rules.ts';
 import { isKnown, levelOf, rememberSender } from '../core/scan.ts';
 import { geminiAllowed, needsConsent, type Settings } from '../core/settings.ts';
-import type { Account, Analysis, OpenMessage } from '../core/types.ts';
+import type { Provider } from '../core/config/hosts.ts';
+import { recordOf } from '../core/stats.ts';
+import type { Account, Analysis, OpenMessage, Trust } from '../core/types.ts';
 import { payloadHash, saveAnswer, savedAnswer } from './answers.ts';
 import { leftToday, PER_DAY, takeRequest } from './gemini/budget.ts';
 import { analyzeWording, geminiPaused } from './gemini/client.ts';
 import { MODEL } from './gemini/key.ts';
 import { loadHistory, saveHistory } from './history.ts';
 import { domainAges } from './rdap/lookup.ts';
+import { saveRecord } from './stats.ts';
 
 const KEEP_ANALYSES = 50;
 
 // Runs the rules and remembers the sender. Must run in the worker's queue, as it writes history.
+// The rules without domain ages are ready at once and passed to showFirst; the lookups take longer.
 export async function checkOpen(
   message: OpenMessage,
   account: Account,
   lang: 'he' | 'en',
-): Promise<{ check: MessageCheck; input: PayloadInput }> {
-  const ages = await domainAges(domainsToCheck(message));
+  showFirst: (check: MessageCheck) => void,
+): Promise<{ check: MessageCheck; input: PayloadInput; trust: Trust | null }> {
   const history = await loadHistory();
   const known = isKnown(history, message.senderEmail, message.threadId);
+  showFirst(checkMessage(message, history, {}));
+
+  const ages = await domainAges(domainsToCheck(message));
   const check = checkMessage(message, history, ages);
 
   rememberSender(history, message, Date.now());
   await saveHistory(history);
 
-  return { check, input: { message, account, lang, known, reasons: check.reasons, ages } };
+  const trust = history.trust?.[message.senderEmail] ?? null;
+  return { check, input: { message, account, lang, known, reasons: check.reasons, ages }, trust };
 }
 
 type Answer = Outcome & { counts: Record<string, number> };
@@ -74,10 +82,20 @@ async function getAnswer(
   return { ...outcome, counts };
 }
 
+// Where the message was opened, for the dashboard record.
+export interface Opened {
+  accountId: string;
+  provider: Provider;
+  rowScore: number | null;
+  trust: Trust | null;
+  startedAt: number;
+}
+
 export async function askModel(
   input: PayloadInput,
   check: MessageCheck,
   settings: Settings,
+  opened: Opened,
 ): Promise<Analysis> {
   const { status, answer, counts } = await getAnswer(input, check, settings);
   const score = finalScore(check, answer);
@@ -85,6 +103,10 @@ export async function askModel(
   const analysis: Analysis = {
     threadId: input.message.threadId,
     messageId: input.message.messageId,
+    accountId: opened.accountId,
+    senderEmail: input.message.senderEmail,
+    trust: opened.trust,
+    userLabel: null,
     ruleScore: check.ruleScore,
     modelScore: answer?.riskScore ?? null,
     score,
@@ -95,12 +117,24 @@ export async function askModel(
     redaction: counts,
     analyzedAt: Date.now(),
   };
+  const record = recordOf(
+    analysis,
+    opened.provider,
+    opened.rowScore,
+    Date.now() - opened.startedAt,
+  );
+  analysis.userLabel = await saveRecord(opened.accountId, record);
   await keepAnalysis(analysis);
   return analysis;
 }
 
-// The last results are kept in session storage (memory only) for the message panel.
-async function keepAnalysis(analysis: Analysis): Promise<void> {
+// The last results are kept in session storage (memory only), for the panel's buttons.
+export async function keptAnalysis(messageId: string): Promise<Analysis | undefined> {
+  const stored = await chrome.storage.session.get('analyses');
+  return (stored.analyses as Record<string, Analysis> | undefined)?.[messageId];
+}
+
+export async function keepAnalysis(analysis: Analysis): Promise<void> {
   const stored = await chrome.storage.session.get('analyses');
   const analyses = (stored.analyses as Record<string, Analysis> | undefined) ?? {};
   analyses[analysis.messageId] = analysis;

@@ -38,6 +38,7 @@ export const REASON_IDS = [
   'risky-tld',
   'random-address',
   'known-name-new-address',
+  'blocked-sender',
   'pressure',
   'brand-mention',
   'exclamations',
@@ -81,20 +82,23 @@ export interface Account {
   email: string;
 }
 
-export type LlmStatus =
-  | 'used'
-  | 'cached'
-  | 'skipped_known_clean'
-  | 'skipped_local_only'
-  | 'skipped_no_consent'
-  | 'skipped_budget'
-  | 'skipped_empty'
-  | 'failed_guard'
-  | 'failed_network'
-  | 'failed_quota'
-  | 'failed_auth'
-  | 'failed_blocked'
-  | 'failed_invalid';
+export const LLM_STATUSES = [
+  'used',
+  'cached',
+  'skipped_known_clean',
+  'skipped_local_only',
+  'skipped_no_consent',
+  'skipped_budget',
+  'skipped_empty',
+  'failed_guard',
+  'failed_network',
+  'failed_quota',
+  'failed_auth',
+  'failed_blocked',
+  'failed_invalid',
+] as const;
+
+export type LlmStatus = (typeof LLM_STATUSES)[number];
 
 // What the language model said about the wording, after we checked its answer.
 export interface LlmAnswer {
@@ -108,9 +112,16 @@ export interface LlmAnswer {
 }
 
 // The full result for an opened message.
+export type Trust = 'trusted' | 'blocked';
+export type UserLabel = 'safe' | 'phishing';
+
 export interface Analysis {
   threadId: string;
   messageId: string;
+  accountId: string;
+  senderEmail: string;
+  trust: Trust | null;
+  userLabel: UserLabel | null;
   ruleScore: number;
   modelScore: number | null;
   score: number;
@@ -120,4 +131,38 @@ export interface Analysis {
   llm: LlmAnswer | null;
   redaction: Record<string, number>;
   analyzedAt: number;
+}
+
+// What the dashboard keeps about an opened message. Nothing from the message text itself.
+export interface StatRecord {
+  messageId: string;
+  threadId: string;
+  provider: 'gmail' | 'outlook';
+  senderDomain: string;
+  rowScore: number | null; // the score the row had in the list before it was opened
+  ruleScore: number;
+  modelScore: number | null;
+  score: number;
+  level: Level;
+  complete: boolean; // false when the wording should have been analysed but was not
+  reasons: ReasonId[];
+  brands: string[];
+  tactics: string[];
+  llmStatus: LlmStatus;
+  redaction: Record<string, number>;
+  userLabel: UserLabel | null;
+  ms: number;
+  analyzedAt: number;
+}
+
+// A row seen in the inbox list.
+export interface RowSeen {
+  at: number;
+  score: number;
+}
+
+export interface AccountInfo {
+  provider: 'gmail' | 'outlook';
+  masked: string;
+  firstSeen: number;
 }

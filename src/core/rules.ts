@@ -12,7 +12,7 @@ import {
   topLevelDomain,
 } from './domains.ts';
 import { BRANDS, FREE_MAIL, PRESSURE_WORDS, RISKY_TLDS } from './lists.ts';
-import { levelOf, scanRow, type History } from './scan.ts';
+import { levelOf, pointsFor, scanRow, type History } from './scan.ts';
 import type { LlmAnswer, Link, OpenMessage, Reason, ReasonId, ScanResult } from './types.ts';
 
 const POINTS: Partial<Record<ReasonId, number>> = {
@@ -169,7 +169,7 @@ export function checkMessage(
 
   const add = (id: ReasonId, detail?: string) => {
     if (reasons.some((r) => r.id === id)) return;
-    reasons.push({ id, detail });
+    reasons.push({ id, detail: detail?.slice(0, 200) });
     score += POINTS[id] ?? 0;
   };
   const critical = () => {
@@ -210,6 +210,13 @@ export function checkMessage(
   const ids = reasons.map((r) => r.id);
   const strong: ReasonId[] = ['link-mismatch', 'new-domain', 'double-extension', 'dangerous-file'];
   if (ids.includes('brand-name') && strong.some((id) => ids.includes(id))) critical();
+
+  // The user blocked this sender.
+  if (ids.includes('blocked-sender')) floor = Math.max(floor, 85);
+
+  // Strongest findings first, so the panel's short list shows the ones that matter.
+  const weight = (id: ReasonId) => POINTS[id] ?? pointsFor(id);
+  reasons.sort((a, b) => weight(b.id) - weight(a.id));
 
   const ruleScore = Math.min(score, 100);
   if (ids.some((id) => HIGH.includes(id))) floor = Math.max(floor, ruleScore);

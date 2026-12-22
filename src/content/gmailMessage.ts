@@ -91,7 +91,8 @@ function readNotice(message: Element): string {
       !part.querySelector(SENDER) &&
       !part.querySelector(BODY) &&
       !part.matches(ATTACHMENTS_BOX) &&
-      !part.querySelector(ATTACHMENTS_BOX),
+      !part.querySelector(ATTACHMENTS_BOX) &&
+      !part.hasAttribute('data-phisherman-panel'),
   );
   return clean(notices.map((part) => part.textContent).join(' '), 500);
 }
@@ -140,4 +141,13 @@ export function readOpenMessage(): OpenMessage | null {
     headerText: clean(message.querySelector(HEADER)?.textContent, 500),
     notice: readNotice(message),
   };
+}
+
+// Where the panel goes for a message: just above its body.
+export function panelPlace(messageId: string): Element | null {
+  const message = [...document.querySelectorAll(MESSAGE)].find(
+    (el) => el.getAttribute('data-legacy-message-id') === messageId && !el.closest(HIDDEN),
+  );
+  const body = message?.querySelector(BODY);
+  return body?.closest('.ii') ?? body ?? null;
 }
