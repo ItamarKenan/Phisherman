@@ -77,34 +77,6 @@ export function isOwnMailView(): boolean {
   return /^#(sent|drafts|scheduled|outbox)\b/.test(location.hash);
 }
 
-// Calls onNewRows with rows that were not reported before, and onChange after every change in
-// the page. Gmail builds the list after the page loads and rebuilds it on every folder change,
-// so the whole page is watched.
-export function watchGmail(onNewRows: (rows: InboxRow[]) => void, onChange: () => void): void {
-  const seen = new Set<string>();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-
-  const check = () => {
-    onChange();
-    if (isOwnMailView()) return;
-
-    const fresh = readRows(document).filter((row) => {
-      const key = `${row.threadId}:${row.lastMessageId}`;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-    if (fresh.length > 0) onNewRows(fresh);
-  };
-
-  new MutationObserver(() => {
-    clearTimeout(timer);
-    timer = setTimeout(check, 300);
-  }).observe(document.body, { childList: true, subtree: true });
-
-  check();
-}
-
 // The signed-in account, from the account button: "Google Account: Name (address), ...".
 export function readAccount(): Account {
   const label =

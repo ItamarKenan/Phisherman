@@ -71,10 +71,11 @@ export function readText(root: Element): { visible: string; hidden: string } {
   return { visible: tidy(visible), hidden: tidy(hidden) };
 }
 
-function readLinks(body: Element): Link[] {
+// realHref lets Outlook undo its own link wrapping.
+export function readLinks(body: Element, realHref = (href: string) => href): Link[] {
   const links: Link[] = [];
   for (const a of body.querySelectorAll('a[href]')) {
-    const href = a.getAttribute('href') ?? '';
+    const href = realHref(a.getAttribute('href') ?? '');
     if (!/^https?:\/\//i.test(href)) continue; // mailto:, tel: and page anchors are not web links
     links.push({ text: clean(a.textContent, 500), href: href.slice(0, 2000) });
     if (links.length === MAX_LINKS) break;

@@ -69,7 +69,7 @@ const INSTRUCTIONS = [
 
 const PROVIDER_WARNING = /dangerous|phishing|be careful|suspicious|מסוכנ|פישינג|זהירות|היזהר|חשוד/i;
 const PROVIDER_UNVERIFIED =
-  /could ?n[o']t verify|unverified|not verified|לא (הצליח|ניתן) לאמת|לא אומת/i;
+  /could ?n[o']t verify|can'?t verify|unverified|not verified|לא \S+ לאמת|לא אומת/i;
 
 export function hostOf(href: string): string {
   try {

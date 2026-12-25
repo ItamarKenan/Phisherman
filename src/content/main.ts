@@ -11,22 +11,22 @@ import {
 } from '../core/messages.ts';
 import type { ScanResult } from '../core/types.ts';
 import { markRow, pageLang } from './badge.ts';
-import { findRows, readAccount, subjectCell, watchGmail } from './gmail.ts';
-import { openMessageId, panelPlace, readOpenMessage } from './gmailMessage.ts';
 import { showPanel } from './panel.ts';
+import { SITES, watchPage, type Site } from './site.ts';
 
 const BATCH_SIZE = 100;
 
 let port: chrome.runtime.Port | null = null;
+let site: Site = SITES.gmail;
 const results = new Map<string, ScanResult>();
 const analyses = new Map<string, AnalysisMessage>();
 
-// Gmail redraws rows often, so badges are put back after every change.
+// Both sites redraw rows often, so badges are put back after every change.
 function showBadges(): void {
   const lang = pageLang();
   for (const result of results.values()) {
-    for (const row of findRows(result.threadId)) {
-      const cell = subjectCell(row);
+    for (const row of site.findRows(result.threadId)) {
+      const cell = site.subjectCell(row);
       if (cell) markRow(cell, result, lang);
     }
   }
@@ -36,7 +36,7 @@ function showBadges(): void {
 function showPanels(provider: Provider): void {
   const lang = pageLang();
   for (const analysis of analyses.values()) {
-    const place = panelPlace(analysis.messageId);
+    const place = site.panelPlace(analysis.messageId);
     if (!place) continue;
     const { messageId } = analysis;
     showPanel(place, analysis, lang, {
@@ -49,13 +49,13 @@ function showPanels(provider: Provider): void {
 let lastMessageId = '';
 
 function checkOpenMessage(provider: Provider): void {
-  const id = openMessageId();
+  const id = site.openMessageId();
   if (!id || id === lastMessageId) return;
 
-  const message = readOpenMessage();
+  const message = site.readOpenMessage();
   if (!message) return;
   lastMessageId = id;
-  send(provider, { type: 'MESSAGE', message, account: readAccount() });
+  send(provider, { type: 'MESSAGE', message, account: site.readAccount() });
 }
 
 function connect(provider: Provider): chrome.runtime.Port {
@@ -112,30 +112,31 @@ function start(): void {
   const provider = providerForHost(location.hostname);
   if (!provider) return;
 
+  site = SITES[provider];
+
   try {
     port = connect(provider);
   } catch {
     return;
   }
 
-  if (provider === 'gmail') {
-    watchGmail(
-      (rows) => {
-        for (let i = 0; i < rows.length; i += BATCH_SIZE) {
-          send(provider, {
-            type: 'ROWS',
-            rows: rows.slice(i, i + BATCH_SIZE),
-            account: readAccount(),
-          });
-        }
-      },
-      () => {
-        showBadges();
-        showPanels(provider);
-        checkOpenMessage(provider);
-      },
-    );
-  }
+  watchPage(
+    site,
+    (rows) => {
+      for (let i = 0; i < rows.length; i += BATCH_SIZE) {
+        send(provider, {
+          type: 'ROWS',
+          rows: rows.slice(i, i + BATCH_SIZE),
+          account: site.readAccount(),
+        });
+      }
+    },
+    () => {
+      showBadges();
+      showPanels(provider);
+      checkOpenMessage(provider);
+    },
+  );
 }
 
 start();
