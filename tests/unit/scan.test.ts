@@ -100,6 +100,25 @@ describe('scanRow', () => {
     expect(ids(row({ senderEmail: 'd.levi@company.co.il' }), history)).toEqual([]);
   });
 
+  it("flags a second free mail address with a contact's name", () => {
+    const history = usedHistory();
+    rememberSender(
+      history,
+      row({ senderName: 'Dana Levi', senderEmail: 'dana.levi@gmail.com' }),
+      0,
+    );
+    const fake = row({ senderName: 'ד"ר Dana Levi', senderEmail: 'danalevi.office@gmail.com' });
+    expect(ids(fake, history)).toContain('known-name-new-address');
+  });
+
+  it('stops once the user said both addresses are the same person', () => {
+    const history = usedHistory();
+    rememberSender(history, row({ senderName: 'Dana Levi', senderEmail: 'dana@company.co.il' }), 0);
+    history.links = { 'dana.levi@gmail.com': ['dana@company.co.il'] };
+    const other = row({ senderName: 'Dana Levi', senderEmail: 'dana.levi@gmail.com' });
+    expect(ids(other, history)).not.toContain('known-name-new-address');
+  });
+
   it('waits for the learning period before using history', () => {
     const history = newUser();
     rememberSender(history, row({ senderEmail: 'dana@company.co.il' }), 0);

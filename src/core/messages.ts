@@ -77,6 +77,12 @@ export const senderSchema = z.object({
   trust: z.enum(['trusted', 'blocked']).nullable(),
 });
 
+// The sender is the same person as the known contact with the same name.
+export const samePersonSchema = z.object({
+  type: z.literal('SAME_PERSON'),
+  messageId: z.string().min(1).max(100),
+});
+
 const reasonSchema = z.object({ id: z.enum(REASON_IDS), detail: z.string().max(300).optional() });
 
 export const resultsSchema = z.object({
@@ -111,6 +117,7 @@ export const analysisSchema = z.object({
   redaction: z.record(z.string().max(30), z.number().int().min(0)),
   userLabel: z.enum(['safe', 'phishing']).nullable(),
   trust: z.enum(['trusted', 'blocked']).nullable(),
+  samePerson: z.boolean(),
 });
 
 export const helloAckSchema = z.object({
@@ -125,6 +132,7 @@ export const mailTabMessageSchema = z.discriminatedUnion('type', [
   messageSchema,
   reportSchema,
   senderSchema,
+  samePersonSchema,
 ]);
 
 /** Messages the service worker may send to a mail tab. */

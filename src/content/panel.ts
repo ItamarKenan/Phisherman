@@ -11,6 +11,7 @@ export interface PanelActions {
   close: () => void;
   report: (label: UserLabel | null) => void;
   trust: (trust: Trust | null) => void;
+  samePerson: () => void;
 }
 
 const TEXT = {
@@ -47,6 +48,8 @@ const TEXT = {
     blocked: 'You blocked this sender.',
     untrust: 'Stop trusting',
     unblock: 'Unblock',
+    samePerson: 'This is the same person',
+    linked: 'Noted: both addresses belong to the same person.',
   },
   he: {
     checking: 'בודק את ההודעה…',
@@ -81,6 +84,8 @@ const TEXT = {
     blocked: 'חסמת את השולח.',
     untrust: 'הפסקת אמון',
     unblock: 'ביטול החסימה',
+    samePerson: 'זה אותו אדם',
+    linked: 'נרשם: שתי הכתובות שייכות לאותו אדם.',
   },
 };
 
@@ -255,6 +260,12 @@ function actionsRow(analysis: AnalysisMessage, lang: Lang, actions: PanelActions
   } else if (analysis.userLabel === 'phishing' || state === 'danger') {
     button(t.block, () => actions.trust('blocked'));
   }
+
+  // Only when the name matched a contact at another address.
+  if (analysis.samePerson) row.append(element('span', t.linked, 'muted'));
+  else if (analysis.reasons.some((r) => r.id === 'known-name-new-address')) {
+    button(t.samePerson, actions.samePerson);
+  }
   return row;
 }
 
@@ -347,8 +358,8 @@ export function showPanel(
     return;
   }
   // Gmail redraws the page often; the panel is only rebuilt when the result changed.
-  const { final, score, status, userLabel, trust } = analysis;
-  const version = `${final}:${score}:${status}:${userLabel}:${trust}:${lang}`;
+  const { final, score, status, userLabel, trust, samePerson } = analysis;
+  const version = `${final}:${score}:${status}:${userLabel}:${trust}:${samePerson}:${lang}`;
   if (old?.getAttribute('data-version') === version) return;
   old?.remove();
 

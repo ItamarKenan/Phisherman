@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { AnalysisMessage } from '../../src/core/messages.ts';
 import { buildPanel, showPanel, type PanelActions } from '../../src/content/panel.ts';
 
-const none: PanelActions = { close() {}, report() {}, trust() {} };
+const none: PanelActions = { close() {}, report() {}, trust() {}, samePerson() {} };
 
 function analysis(changes: Partial<AnalysisMessage> = {}): AnalysisMessage {
   return {
@@ -22,6 +22,7 @@ function analysis(changes: Partial<AnalysisMessage> = {}): AnalysisMessage {
     redaction: {},
     userLabel: null,
     trust: null,
+    samePerson: false,
     ...changes,
   };
 }
@@ -104,6 +105,14 @@ describe('panel buttons', () => {
     expect(buttons({ ...marked, trust: 'trusted' })).toEqual(['×', 'Undo', 'Stop trusting']);
   });
 
+  it('offers to link a contact who writes from a new address', () => {
+    const reasons = [{ id: 'known-name-new-address' as const, detail: 'dana@company.co.il' }];
+    const flagged = analysis({ level: 'suspicious', score: 45, reasons });
+    expect(buttons(flagged)).toEqual(['×', 'This is safe', 'This is the same person']);
+    expect(text({ ...flagged, samePerson: true })).toContain('both addresses belong');
+    expect(buttons({ ...flagged, samePerson: true })).toEqual(['×', 'This is safe']);
+  });
+
   it('has no buttons before the final result', () => {
     expect(buttons(analysis({ final: false, status: null }))).toEqual(['×']);
   });
@@ -114,6 +123,7 @@ describe('panel buttons', () => {
       close() {},
       report: (label) => chosen.push(label),
       trust: (trust) => chosen.push(trust),
+      samePerson: () => chosen.push('same'),
     });
     for (const button of panel.querySelectorAll<HTMLButtonElement>('.actions button'))
       button.click();
@@ -138,11 +148,11 @@ describe('showPanel', () => {
     showPanel(body, analysis({ final: false, status: null }), 'en', none);
     expect(panels().length).toBe(1);
     expect(body.previousElementSibling?.getAttribute('data-version')).toBe(
-      'false:10:null:null:null:en',
+      'false:10:null:null:null:false:en',
     );
 
     showPanel(body, analysis(), 'en', none);
     expect(panels().length).toBe(1);
-    expect(panels()[0]!.getAttribute('data-version')).toBe('true:10:used:null:null:en');
+    expect(panels()[0]!.getAttribute('data-version')).toBe('true:10:used:null:null:false:en');
   });
 });

@@ -29,6 +29,8 @@ export interface History {
   senders: Record<string, { name: string; firstSeen: number; firstThread?: string }>;
   // Senders the user trusted or blocked from the message panel.
   trust?: Record<string, Trust>;
+  // Addresses the user said belong to the same person.
+  links?: Record<string, string[]>;
 }
 
 // Findings about the sender's name and address. A trusted sender is not judged by these;
@@ -90,8 +92,17 @@ export function hasWords(text: string, phrase: string): boolean {
 }
 
 // "Cohen  Dana" and "dana cohen" become the same name.
+// Titles are dropped, so "Dr. Dana Levi" is the same name as "Dana Levi". The quote in
+// ד"ר and עו"ד splits them into single letters, which are dropped as initials.
+const TITLES = ['dr', 'mr', 'mrs', 'ms', 'prof', 'עו', 'פרופ', 'מר', 'גב'];
+
 export function normalizeName(name: string): string {
-  return words(name).trim().split(' ').sort().join(' ');
+  return words(name)
+    .trim()
+    .split(' ')
+    .filter((word) => [...word].length > 1 && !TITLES.includes(word))
+    .sort()
+    .join(' ');
 }
 
 function nameBrand(name: string): Brand | null {
@@ -137,10 +148,15 @@ function extensions(fileName: string): [string, string] {
   return [before, last];
 }
 
+// Another address we know under the same name. Inside one company a second address is normal,
+// but anyone can open a new free mail address with a contact's name.
 function sameNameElsewhere(history: History, name: string, email: string): string | null {
   const domain = mainDomain(domainOf(email));
+  const freeMail = FREE_MAIL.some((free) => isUnder(domainOf(email), free));
   for (const [address, record] of Object.entries(history.senders)) {
-    if (record.name === name && mainDomain(domainOf(address)) !== domain) return address;
+    if (record.name !== name || address === email) continue;
+    if (history.links?.[email]?.includes(address)) continue;
+    if (freeMail || mainDomain(domainOf(address)) !== domain) return address;
   }
   return null;
 }

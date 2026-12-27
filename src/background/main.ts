@@ -13,7 +13,7 @@ import { needsConsent, type Settings } from '../core/settings.ts';
 import type { MessageCheck } from '../core/rules.ts';
 import type { Account, Analysis, InboxRow, OpenMessage, Trust, UserLabel } from '../core/types.ts';
 import { askModel, checkOpen, keepAnalysis, keptAnalysis } from './analyse.ts';
-import { loadHistory, saveHistory, setTrust } from './history.ts';
+import { linkAddresses, loadHistory, saveHistory, setTrust } from './history.ts';
 import { isTrustedMailTab } from './senderCheck.ts';
 import { loadSettings } from './settings.ts';
 import { accountId, noteAccount, noteRows, rowScore, setLabel } from './stats.ts';
@@ -54,6 +54,7 @@ function finalMessage(analysis: Analysis): AnalysisMessage {
     redaction: analysis.redaction,
     userLabel: analysis.userLabel,
     trust: analysis.trust,
+    samePerson: analysis.samePerson,
   };
 }
 
@@ -90,6 +91,7 @@ async function openMessage(
       redaction: {},
       userLabel: null,
       trust: null,
+      samePerson: false,
     });
   const { check, input, trust } = await checkOpen(message, account, lang, showFirst);
   const opened = { accountId: id, provider, rowScore: scoreInList, trust, startedAt };
@@ -145,6 +147,17 @@ async function changeTrust(messageId: string, trust: Trust | null, port: chrome.
   send(port, finalMessage(analysis));
 }
 
+// The sender is the contact with the same name, writing from another address.
+async function samePerson(messageId: string, port: chrome.runtime.Port) {
+  const analysis = await keptAnalysis(messageId);
+  const other = analysis?.reasons.find((r) => r.id === 'known-name-new-address')?.detail;
+  if (!analysis || !other || !analysis.senderEmail) return;
+  await linkAddresses(analysis.senderEmail, other);
+  analysis.samePerson = true;
+  await keepAnalysis(analysis);
+  send(port, finalMessage(analysis));
+}
+
 function send(port: chrome.runtime.Port, message: WorkerMessage): void {
   try {
     port.postMessage(message);
@@ -184,6 +197,9 @@ chrome.runtime.onConnect.addListener((port) => {
     } else if (message.type === 'SENDER') {
       const { messageId, trust } = message;
       modelQueue = modelQueue.then(() => changeTrust(messageId, trust, port)).catch(console.error);
+    } else if (message.type === 'SAME_PERSON') {
+      const { messageId } = message;
+      modelQueue = modelQueue.then(() => samePerson(messageId, port)).catch(console.error);
     }
   });
 });

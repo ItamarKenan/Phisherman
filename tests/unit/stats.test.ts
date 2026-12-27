@@ -116,6 +116,7 @@ describe('records', () => {
       senderEmail: 'billing@mail.paypa1.com',
       trust: null,
       userLabel: null,
+      samePerson: false,
       ruleScore: 60,
       modelScore: 90,
       score: 78,

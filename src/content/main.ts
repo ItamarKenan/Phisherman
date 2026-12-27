@@ -42,6 +42,7 @@ function showPanels(provider: Provider): void {
     showPanel(place, analysis, lang, {
       report: (label) => send(provider, { type: 'REPORT', messageId, label }),
       trust: (trust) => send(provider, { type: 'SENDER', messageId, trust }),
+      samePerson: () => send(provider, { type: 'SAME_PERSON', messageId }),
     });
   }
 }

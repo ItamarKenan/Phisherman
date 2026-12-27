@@ -122,6 +122,7 @@ export interface Analysis {
   senderEmail: string;
   trust: Trust | null;
   userLabel: UserLabel | null;
+  samePerson: boolean; // the user said the sender is the contact with the same name
   ruleScore: number;
   modelScore: number | null;
   score: number;

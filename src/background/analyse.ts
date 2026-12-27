@@ -107,6 +107,7 @@ export async function askModel(
     senderEmail: input.message.senderEmail,
     trust: opened.trust,
     userLabel: null,
+    samePerson: false,
     ruleScore: check.ruleScore,
     modelScore: answer?.riskScore ?? null,
     score,
