@@ -145,3 +145,25 @@ export const FINDING_NOTES: Record<ReasonId, string> = {
   'unverified-sender': 'The mail provider could not verify the sender.',
   'sent-via': 'The message was sent through another domain.',
 };
+
+const SAFETY_CATEGORIES = [
+  'HARM_CATEGORY_HARASSMENT',
+  'HARM_CATEGORY_HATE_SPEECH',
+  'HARM_CATEGORY_SEXUALLY_EXPLICIT',
+  'HARM_CATEGORY_DANGEROUS_CONTENT',
+];
+
+// The body of a generateContent request. The evaluation tool sends the same request.
+export function requestBody(payload: string): string {
+  return JSON.stringify({
+    systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+    contents: [{ role: 'user', parts: [{ text: payload }] }],
+    generationConfig: {
+      responseMimeType: 'application/json',
+      responseJsonSchema: RESPONSE_SCHEMA,
+      maxOutputTokens: 600,
+      thinkingConfig: { thinkingLevel: 'MINIMAL' },
+    },
+    safetySettings: SAFETY_CATEGORIES.map((category) => ({ category, threshold: 'BLOCK_NONE' })),
+  });
+}

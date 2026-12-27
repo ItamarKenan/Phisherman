@@ -1,17 +1,11 @@
 // Sends the cleaned payload to Gemini and returns its checked answer.
 // The key goes in a header only, never in the address.
 
-import { RESPONSE_SCHEMA, SYSTEM_PROMPT } from '../../core/llm/prompt.ts';
+import { requestBody } from '../../core/llm/prompt.ts';
 import { readAnswer, type Outcome } from '../../core/llm/validate.ts';
 import { API_KEY, FALLBACK_MODEL, MODEL } from './key.ts';
 
 const TIME_LIMIT = 8000;
-const SAFETY_CATEGORIES = [
-  'HARM_CATEGORY_HARASSMENT',
-  'HARM_CATEGORY_HATE_SPEECH',
-  'HARM_CATEGORY_SEXUALLY_EXPLICIT',
-  'HARM_CATEGORY_DANGEROUS_CONTENT',
-];
 
 // After some failures we stop calling for a while instead of making every message wait.
 let pausedUntil = 0;
@@ -22,20 +16,6 @@ export function geminiPaused(): boolean {
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-function requestBody(payload: string): string {
-  return JSON.stringify({
-    systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-    contents: [{ role: 'user', parts: [{ text: payload }] }],
-    generationConfig: {
-      responseMimeType: 'application/json',
-      responseJsonSchema: RESPONSE_SCHEMA,
-      maxOutputTokens: 600,
-      thinkingConfig: { thinkingLevel: 'MINIMAL' },
-    },
-    safetySettings: SAFETY_CATEGORIES.map((category) => ({ category, threshold: 'BLOCK_NONE' })),
-  });
-}
 
 async function post(model: string, body: string, signal: AbortSignal): Promise<Response> {
   return fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {

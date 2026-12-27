@@ -24,5 +24,7 @@ coverage/
 # evaluation data and test output
 eval/data/*
 !eval/data/README.md
+!eval/data/written/
+eval/out/
 test-results/
 playwright-report/

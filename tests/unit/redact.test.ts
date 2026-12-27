@@ -82,6 +82,12 @@ describe('redact', () => {
     expect(clean('only 123456 here')).toBe('only 123456 here');
   });
 
+  it('removes numbers written with dots, but keeps dates', () => {
+    expect(clean('נייד: 054.664.5173')).toBe('נייד: [PHONE]');
+    expect(clean('mobile 0.5.5.9.1.7.9.9.4.0')).toBe('mobile [NUMBER]');
+    expect(clean('עד 12.03.2026 או 03.12.2026')).toBe('עד 12.03.2026 או 03.12.2026');
+  });
+
   it('turns other digits and hidden characters into plain text first', () => {
     expect(clean('code ٤٨٢٩١٣')).toBe('code [CODE]');
     expect(clean('050\u200b1234567')).toBe('[PHONE]');

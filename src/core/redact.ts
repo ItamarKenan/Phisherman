@@ -200,7 +200,7 @@ export function redact(input: string, user: User, counts: Counts = {}): Redacted
     'CARD_LAST4',
     /((?:ending in|ends with|last (?:4|four) digits|המסתיי(?:ם|מת) ב|ספרות אחרונות)\D{0,12})(\d{4})(?!\d)/giu,
   );
-  tag('PHONE', /(?<![\d+])(?:\+?972[\s-]?|0)(?:5\d|7\d|[23489])[\s-]?\d{3}[\s-]?\d{4}(?!\d)/g);
+  tag('PHONE', /(?<![\d+])(?:\+?972[\s.-]?|0)(?:5\d|7\d|[23489])[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)/g);
   tag('PHONE', /(?<![\d+])\+\d{1,3}[\s-]?(?:\(?\d{1,4}\)?[\s-]?){2,4}\d{2,4}(?!\d)/g);
   tag('ID_NUMBER', /(?<!\d)\d{9}(?!\d)/g, validIsraeliId);
   afterKeyword('ID_NUMBER', new RegExp(`(${ID_WORDS}[^\\d\\n]{0,20}?)(\\d{5,9})(?!\\d)`, 'giu'));
@@ -251,6 +251,8 @@ export function redact(input: string, user: User, counts: Counts = {}): Redacted
   );
 
   tag('NUMBER', /(?<!\d)\d(?:[\s-]?\d){6,}(?!\d)/g);
+  // A dot after every digit is a way to hide a number. Dates have two digits or more between dots.
+  tag('NUMBER', /(?<![\d.])\d(?:\.\d){6,}(?![\d.])/g);
 
   return text as RedactedText;
 }
