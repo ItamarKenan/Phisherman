@@ -49,16 +49,34 @@ const BANK_WORDS = keywords([
 const CODE_WORDS = keywords([
   'קוד',
   'קוד אימות',
+  'מספר האימות',
   'סיסמה',
   'סיסמא',
+  'סיסמת',
   'OTP',
   'PIN',
   'code',
   'password',
   'passcode',
   'verification',
+  'token',
 ]);
-const BIRTH_WORDS = keywords(['תאריך לידה', 'נולד', 'נולדה', 'date of birth', 'DOB', 'born']);
+const BIRTH_WORDS = keywords([
+  'תאריך לידה',
+  'תאריך הלידה',
+  'ת\\. לידה',
+  'נולד',
+  'נולדה',
+  'נולדת',
+  'date of birth',
+  'birth date',
+  'DOB',
+  'D\\.O\\.B',
+  'born',
+]);
+// 03.11.1975, "2 במרץ 1985", "March 3, 1986"
+const DATE =
+  '\\d{1,2}[./-]\\d{1,2}[./-]\\d{2,4}|\\d{1,2}\\s+ב?\\p{L}+\\s+\\d{4}|\\p{L}+\\s+\\d{1,2},?\\s+\\d{4}';
 
 const GENERIC_NAMES = [
   'לקוח',
@@ -67,18 +85,36 @@ const GENERIC_NAMES = [
   'לכולם',
   'יקר',
   'יקרה',
+  'רב',
   'customer',
   'client',
   'user',
   'sir',
   'madam',
+  'or',
+  'valued',
   'team',
   'all',
   'there',
   'everyone',
 ];
 
-const GREETINGS = ['שלום', 'היי', 'הי', 'לכבוד', 'dear', 'hello', 'hi', 'hey'];
+const GREETINGS = [
+  'שלום',
+  'היי',
+  'הי',
+  'לכבוד',
+  'בוקר טוב',
+  'ערב טוב',
+  'dear',
+  'hello',
+  'hi',
+  'hey',
+  'good morning',
+  'good afternoon',
+  'good evening',
+];
+const TITLES = '(?:mr|mrs|ms|miss|dr|prof)\\.?\\s+';
 
 const STOP_WORDS = ['the', 'and', 'of', 'van', 'von', 'de', 'בן', 'בת'];
 
@@ -156,7 +192,13 @@ function userPatterns(user: User): RegExp[] {
   return words
     .filter((w) => w !== '')
     .sort((a, b) => b.length - a.length)
-    .map((w) => new RegExp(`(?<![\\p{L}\\p{N}])${escape(w)}(?![\\p{L}\\p{N}])`, 'giu'));
+    .map((w) => {
+      // A Hebrew name can carry a one-letter prefix: "לדנה", "ודנה".
+      const before = /[\u05d0-\u05ea]/.test(w)
+        ? '(?<=(?:^|[^\\p{L}\\p{N}])[ובכלמשה]?)'
+        : '(?<![\\p{L}\\p{N}])';
+      return new RegExp(`${before}${escape(w)}(?![\\p{L}\\p{N}])`, 'giu');
+    });
 }
 
 export function redact(input: string, user: User, counts: Counts = {}): RedactedText {
@@ -198,8 +240,10 @@ export function redact(input: string, user: User, counts: Counts = {}): Redacted
   tag('CARD', /(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)/g, (m) => luhn(digitsOf(m)));
   afterKeyword(
     'CARD_LAST4',
-    /((?:ending in|ends with|last (?:4|four) digits|המסתיי(?:ם|מת) ב|ספרות אחרונות)\D{0,12})(\d{4})(?!\d)/giu,
+    /((?:ending (?:in|with)|ends (?:in|with)|last (?:4|four) digits|המסתיי(?:ם|מת) ב|ספרות(?:יו)? (?:ה)?אחרונות)\D{0,25})(\d{4})(?!\d)/giu,
   );
+  // A card shown masked: "****4007", "•••• 2017".
+  tag('CARD_LAST4', /(?:[*•xX]\s?){3,}\d{4}(?!\d)/g);
   tag('PHONE', /(?<![\d+])(?:\+?972[\s.-]?|0)(?:5\d|7\d|[23489])[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)/g);
   tag('PHONE', /(?<![\d+])\+\d{1,3}[\s-]?(?:\(?\d{1,4}\)?[\s-]?){2,4}\d{2,4}(?!\d)/g);
   tag('ID_NUMBER', /(?<!\d)\d{9}(?!\d)/g, validIsraeliId);
@@ -210,10 +254,22 @@ export function redact(input: string, user: User, counts: Counts = {}): Redacted
   );
   afterKeyword('CODE', new RegExp(`(${CODE_WORDS}[^\\d\\n:]{0,30}?:\\s*)(\\S+)`, 'giu'));
   afterKeyword('CODE', new RegExp(`(${CODE_WORDS}[^\\d\\n]{0,30}?)(\\d{4,8})(?!\\d)`, 'giu'));
+  // "your new password is Ln5$wq2Z", "log in with password Tr8!mz4Q"
   afterKeyword(
-    'DATE_OF_BIRTH',
-    new RegExp(`(${BIRTH_WORDS}[^\\d\\n]{0,20}?)(\\d{1,2}[./-]\\d{1,2}[./-]\\d{2,4})`, 'giu'),
+    'CODE',
+    new RegExp(`(${CODE_WORDS}[^\\d\\n:]{0,20}?\\s(?:is|היא|הוא)\\s+)(\\S+)`, 'giu'),
   );
+  afterKeyword('CODE', new RegExp(`(${CODE_WORDS}\\s+)((?=\\S*\\d)\\S{6,})`, 'giu'));
+  // The code first: "400685 is your login code".
+  text = replaceOutsideTags(
+    text,
+    new RegExp(`(?<!\\d)\\d{5,8}(?!\\d)(?=[^\\d]{0,30}?${CODE_WORDS})`, 'giu'),
+    () => {
+      counts.CODE = (counts.CODE ?? 0) + 1;
+      return '[CODE]';
+    },
+  );
+  afterKeyword('DATE_OF_BIRTH', new RegExp(`(${BIRTH_WORDS}[^\\d\\n]{0,20}?)(${DATE})`, 'giu'));
 
   tag(
     'ADDRESS',
@@ -239,7 +295,7 @@ export function redact(input: string, user: User, counts: Counts = {}): Redacted
   text = replaceOutsideTags(
     text,
     new RegExp(
-      `((?<![\\p{L}])(?:${GREETINGS.join('|')})\\s+)([\\p{L}'-]+(?:\\s[\\p{L}'-]+){0,2})(\\s*(?:[,:!.\\n]|$))`,
+      `((?<![\\p{L}])(?:${GREETINGS.join('|')})\\s+(?:${TITLES})?)([\\p{L}'-]+(?:\\s[\\p{L}'-]+){0,2})(\\s*(?:[,:!.\\n]|$))`,
       'giu',
     ),
     (_m, before = '', name = '', after = '') => greetName(before, name, after),

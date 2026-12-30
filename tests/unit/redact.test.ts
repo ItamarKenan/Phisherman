@@ -82,6 +82,25 @@ describe('redact', () => {
     expect(clean('only 123456 here')).toBe('only 123456 here');
   });
 
+  it('removes codes, card endings and birth dates in other wordings', () => {
+    expect(clean('400685 is your login code.')).toBe('[CODE] is your login code.');
+    expect(clean('Your new password is Ln5$wq2Z')).toBe('Your new password is [CODE]');
+    expect(clean('סיסמת הוויפי: Zy7*np4L')).toBe('סיסמת הוויפי: [CODE]');
+    expect(clean('Visa ending with 6116.')).toBe('Visa ending with [CARD_LAST4].');
+    expect(clean('כרטיס ****4007')).toBe('כרטיס [CARD_LAST4]');
+    expect(clean('date of birth (March 3, 1986)')).toBe('date of birth ([DATE_OF_BIRTH])');
+    expect(clean('In 2026 we moved.')).toBe('In 2026 we moved.');
+  });
+
+  it('finds names after more greetings and with a Hebrew prefix', () => {
+    expect(clean('Dear Mr. Thompson, hello')).toBe('Dear Mr. [NAME], hello');
+    expect(clean('בוקר טוב שירה, החבילה בדרך')).toBe('בוקר טוב [NAME], החבילה בדרך');
+    expect(redact('שלחנו לדנה את הקבלה', { name: 'דנה לוי', email: 'x@y.com' })).toBe(
+      'שלחנו ל[RECIPIENT_NAME] את הקבלה',
+    );
+    expect(clean('Dear valued customer, hi')).toBe('Dear valued customer, hi');
+  });
+
   it('removes numbers written with dots, but keeps dates', () => {
     expect(clean('נייד: 054.664.5173')).toBe('נייד: [PHONE]');
     expect(clean('mobile 0.5.5.9.1.7.9.9.4.0')).toBe('mobile [NUMBER]');
