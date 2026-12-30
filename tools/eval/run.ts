@@ -1,8 +1,9 @@
 // Runs the extension's own engine on the labelled messages and writes one line per message
 // with the score of each layer. eval/metrics.py turns the lines into the report.
 //
-//   npm run eval              rules and model (needs the key in .env.local)
-//   npm run eval -- --no-model
+//   npm run eval                      every folder in eval/data, rules and model
+//   npm run eval -- written           only eval/data/written
+//   npm run eval -- --no-model        without the model
 
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -25,6 +26,7 @@ interface Sample {
   lang: 'he' | 'en';
   set: string;
   source: string;
+  split?: 'dev' | 'test';
   sender: { displayName: string; address: string };
   subject: string;
   bodyText: string;
@@ -39,7 +41,7 @@ interface Contact {
   address: string;
 }
 
-const DATA = 'eval/data/written';
+const DATA = 'eval/data';
 const OUT = 'eval/out';
 const CACHE = `${OUT}/answers.json`;
 const MODEL = process.env.VITE_GEMINI_MODEL || 'gemini-3.5-flash-lite';
@@ -47,6 +49,7 @@ const KEY = process.env.VITE_GEMINI_API_KEY ?? '';
 const PAUSE = 5000; // between model calls, to stay under the free tier's limit per minute
 
 const useModel = !process.argv.includes('--no-model');
+const folders = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
 
 function readLines(file: string): Sample[] {
   return readFileSync(file, 'utf8')
@@ -174,11 +177,15 @@ async function modelAnswer(
   return { outcome, counts, ms };
 }
 
-const files = readdirSync(DATA);
-const samples = files.filter((f) => f.endsWith('.jsonl')).flatMap((f) => readLines(`${DATA}/${f}`));
+const files = readdirSync(DATA, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory() && (folders.length === 0 || folders.includes(entry.name)))
+  .flatMap((entry) =>
+    readdirSync(`${DATA}/${entry.name}`).map((f) => `${DATA}/${entry.name}/${f}`),
+  );
+const samples = files.filter((f) => f.endsWith('.jsonl')).flatMap(readLines);
 const contacts = files
-  .filter((f) => f.startsWith('contacts'))
-  .flatMap((f) => JSON.parse(readFileSync(`${DATA}/${f}`, 'utf8')) as Contact[]);
+  .filter((f) => f.includes('/contacts'))
+  .flatMap((f) => JSON.parse(readFileSync(f, 'utf8')) as Contact[]);
 
 mkdirSync(OUT, { recursive: true });
 const lines: string[] = [];
@@ -200,11 +207,16 @@ for (const sample of samples) {
       lang: sample.lang,
       set: sample.set,
       source: sample.source,
+      split: sample.split ?? null,
       l1: row.score,
       l1Reasons: row.reasons.map((r) => r.id),
       rules: check.score,
+      ruleScore: check.ruleScore,
+      floor: check.floor,
       reasons: check.reasons.map((r) => r.id),
       model: outcome.answer?.riskScore ?? null,
+      confidence: outcome.answer?.confidence ?? null,
+      injection: outcome.answer?.injectionSuspected ?? null,
       full: finalScore(check, outcome.answer),
       llmStatus: outcome.status,
       redaction: counts,

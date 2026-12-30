@@ -225,6 +225,9 @@ export function checkMessage(
 }
 
 // Rules and the model together: the model gets more weight, but it cannot go below the floor.
+// The model's share of the final score. eval/calibrate.py checks other values on the dev split.
+export const MODEL_WEIGHT = 0.6;
+
 export function finalScore(check: MessageCheck, answer: LlmAnswer | null): number {
   if (!answer) return check.score;
 
@@ -232,6 +235,6 @@ export function finalScore(check: MessageCheck, answer: LlmAnswer | null): numbe
   if (answer.riskScore >= 80 && answer.confidence === 'high') floor = Math.max(floor, 70);
   if (answer.injectionSuspected) floor = Math.max(floor, 40);
 
-  const blend = Math.round(0.4 * check.ruleScore + 0.6 * answer.riskScore);
+  const blend = Math.round((1 - MODEL_WEIGHT) * check.ruleScore + MODEL_WEIGHT * answer.riskScore);
   return Math.min(Math.max(blend, floor), 100);
 }

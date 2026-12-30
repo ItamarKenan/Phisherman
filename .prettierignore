@@ -7,3 +7,5 @@ build-work-plan.js
 
 # written by eval/metrics.py
 eval/report.md
+eval/egress-report.md
+eval/calibration.md

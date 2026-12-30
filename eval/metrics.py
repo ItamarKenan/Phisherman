@@ -18,6 +18,16 @@ MODES = [("l1", "Layer 1 (list row only)"), ("rules", "Rules on the open message
          ("model", "Model alone"), ("full", "Rules and model (what the user sees)")]
 STRUCTURED = ["ID_NUMBER", "CARD", "BANK_ACCOUNT", "EMAIL", "PHONE"]
 
+# What to keep in mind about each public set when reading its numbers.
+NOTES = {
+    "phishing_pot": "phishing_pot: real phishing from 2026, but it also holds spam and scams that "
+                    "are not phishing in the narrow sense.",
+    "spamassassin_easy": "spamassassin: real legitimate mail, but from 2002 and 2003. Mail today "
+                         "looks different, which may make it easier to tell apart from 2026 phishing.",
+    "zenodo_validation": "zenodo_validation: short texts with no sender, subject or real links, "
+                         "partly generated, so the rules have almost nothing to work with.",
+}
+
 
 def read(path):
     with open(path, encoding="utf-8") as f:
@@ -67,9 +77,11 @@ def detection(lines, rows):
               f"English {count['en', 'phishing']} + {count['en', 'legit']}. "
               f"Sources: {dict(Counter(r['source'] for r in rows))}.", "",
               f"{pct(sum(r['source'] == 'written' for r in rows), len(rows))} of the messages were "
-              "written by the team, and the same team wrote the rules, so these numbers are "
-              "likely better than on real mail. They are a first check, not the final result.", "",
-              f"A message counts as flagged at a score of {SUSPICIOUS} or more "
+              "written by the team, and the same team wrote the rules, so results on them are "
+              "likely better than on real mail.", ""]
+    sources = {r["source"] for r in rows}
+    lines += [f"- {note}" for source, note in NOTES.items() if source in sources]
+    lines += ["", f"A message counts as flagged at a score of {SUSPICIOUS} or more "
               f"(and, in the second table of each part, {DANGER} or more).", ""]
 
     header = ["| Set | Messages | TP | FP | FN | TN | Recall | False alarms | Precision | F1 |",
@@ -88,6 +100,9 @@ def detection(lines, rows):
             contacts = [r for r in scored if r["set"] == "contacts"]
             if contacts:
                 lines.append(metrics_row("Contacts", contacts, mode, threshold))
+            for source in sorted({r["source"] for r in scored}):
+                lines.append(metrics_row(source, [r for r in scored if r["source"] == source],
+                                         mode, threshold))
             lines.append("")
 
     early = [r for r in phishing if r["l1"] >= SUSPICIOUS]
@@ -135,7 +150,9 @@ def redaction(lines, cases):
     lines += ["## Personal details", "",
               f"{len(cases)} cases with {sum(total.values())} personal details. *Removed*: the value "
               "is gone from the text, so it cannot leak. *Right tag*: it was also replaced by a tag "
-              "of its own type, not a more general one such as [NUMBER].", "",
+              "of its own type, not a more general one such as [NUMBER]. The detectors were "
+              "improved after a first run on this same corpus, so the rates are optimistic for "
+              "wordings it does not contain.", "",
               "| Type | Details | Removed | Right tag |", "|---|---|---|---|"]
     for tag, n in total.most_common():
         lines.append(f"| {tag} | {n} | {pct(removed[tag], n)} | {pct(found[tag], n)} |")
